@@ -8,6 +8,7 @@
 namespace Performant\OrderStatuses\Tests;
 
 use Performant\OrderStatuses\Plugin;
+use Performant\OrderStatuses\Status\Repository;
 use WP_UnitTestCase;
 
 /**
@@ -30,6 +31,10 @@ class PluginLoadsTest extends WP_UnitTestCase {
 
 	public function test_classes_autoload() {
 		$this->assertTrue( class_exists( Plugin::class ) );
+	}
+
+	public function test_activation_creates_the_status_list() {
+		$this->assertNotFalse( has_action( 'activate_' . plugin_basename( PERFSTATUS_FILE ), array( Repository::class, 'create' ) ) );
 	}
 
 	public function test_boot_runs_once() {

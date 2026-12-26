@@ -1,0 +1,50 @@
+<?php
+/**
+ * SPEC §12 zero-queries (Must never 10): stored statuses add no query to a front-end page.
+ *
+ * @package Performant\OrderStatuses
+ */
+
+namespace Performant\OrderStatuses\Tests;
+
+use Performant\OrderStatuses\Status\Registrar;
+use Performant\OrderStatuses\Status\Repository;
+
+/**
+ * Counts queries on a plain page request with and without the plugin's hooks.
+ */
+class ZeroQueriesTest extends StatusTestCase {
+
+	/**
+	 * Queries run by a fresh init and the home page.
+	 */
+	private function queries_for_home(): int {
+		global $wpdb;
+		Repository::flush_cache();
+		wp_cache_flush();
+
+		$before = $wpdb->num_queries;
+		\WC_Post_Types::register_post_status();
+		$this->go_to( home_url() );
+
+		return $wpdb->num_queries - $before;
+	}
+
+	public function test_a_front_end_request_runs_no_extra_query() {
+		$this->store(
+			array(
+				'wc-in-production' => 'In production',
+				'wc-packed'        => 'Packed',
+				'wc-shipped'       => 'Shipped',
+			)
+		);
+		remove_all_filters( 'wc_order_statuses' );
+		remove_all_filters( 'woocommerce_register_shop_order_post_statuses' );
+		$with_hooks_removed = $this->queries_for_home();
+
+		( new Registrar() )->register();
+		$with_plugin = $this->queries_for_home();
+
+		$this->assertSame( $with_hooks_removed, $with_plugin );
+	}
+}

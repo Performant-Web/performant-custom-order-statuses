@@ -168,7 +168,7 @@ On top of STANDARDS.md §1.
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
-| `perfstatus_statuses` (list of key, label, colour, email on/off, email subject and heading) | one option, not autoloaded | empty | yes, unless "keep" ticked |
+| `perfstatus_statuses` (list of key, label, colour, email on/off, email subject and heading) | one option, autoloaded (a short list, read wherever order statuses are listed, so reading it costs no query; created empty on activation) | empty | yes, unless "keep" ticked |
 | `perfstatus_keep_data` | option | off | yes |
 | `perfstatus_db_version` | option | current | yes |
 | The order's status | WooCommerce's own order status field | none | **no: the order keeps its status key; we never rewrite it** |
@@ -198,7 +198,7 @@ On top of STANDARDS.md §1.
 | Context | Budget | How measured |
 | --- | --- | --- |
 | Front-end page (active vs inactive) | +0 queries, 0 bytes of our code (PR gate); time recorded, judged nightly | QUALITY.md §5 |
-| Any request that loads statuses | at most 0 extra queries (one non-autoloaded option read per request, only where statuses are needed: admin order screens, order status changes, emails) | a test comparing query counts |
+| Any request that loads statuses | at most 0 extra queries (the one option is autoloaded, so reading it costs none, WP-CLI included) | a test comparing query counts |
 | Orders list of 50 orders (active vs inactive) | at most 2 more queries | PHPUnit with the large fixture |
 | An order moving to a custom status with the email on | at most 6 queries beyond WooCommerce's own, and one email | a PHPUnit test on the status change |
 | Our admin screen | at most 10 queries and 300 ms on the large fixture | PHPUnit and the nightly fixture |

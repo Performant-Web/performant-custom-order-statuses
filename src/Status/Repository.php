@@ -1,6 +1,6 @@
 <?php
 /**
- * Reads and writes the list of custom order statuses, stored in one non-autoloaded option (SPEC §9).
+ * Reads and writes the list of custom order statuses, stored in one autoloaded option (SPEC §9).
  *
  * @package Performant\OrderStatuses
  */
@@ -10,6 +10,10 @@ namespace Performant\OrderStatuses\Status;
 /**
  * Callers validate input (Status\Validator, Status\KeyMaker) before writing. Reads drop malformed
  * entries but never rewrite the option: a read path makes no writes.
+ *
+ * The option is autoloaded: it is a short list, read wherever WooCommerce lists order statuses
+ * (every request registers them), so reading it must cost no query. It is created on activation
+ * because a missing option costs a query on every read.
  */
 final class Repository {
 
@@ -37,6 +41,13 @@ final class Repository {
 	 * @var array<string, array<string, mixed>>|null
 	 */
 	private static ?array $cache = null;
+
+	/**
+	 * Add the empty, autoloaded list when there is none (activation). Never changes a stored list.
+	 */
+	public static function create(): void {
+		add_option( self::OPTION, array(), '', true );
+	}
 
 	/**
 	 * Forget the per-request copy so the next read goes to the database.
@@ -193,7 +204,7 @@ final class Repository {
 	 */
 	private function save( array $map ): bool {
 		$list = array_values( $map );
-		$ok   = update_option( self::OPTION, $list, false );
+		$ok   = update_option( self::OPTION, $list, true );
 
 		self::$cache = null;
 
