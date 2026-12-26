@@ -18,8 +18,10 @@ namespace Performant\OrderStatuses\Status;
 final class Repository {
 
 	private const OPTION         = 'perfstatus_statuses';
+	private const VERSION_OPTION = 'perfstatus_db_version';
 	private const KEY_PREFIX     = 'wc-';
 	private const MAX_KEY_LENGTH = 20;
+	private const SITE_BATCH     = 100;
 
 	/**
 	 * Every field an entry may hold, with its default.
@@ -43,10 +45,62 @@ final class Repository {
 	private static ?array $cache = null;
 
 	/**
-	 * Add the empty, autoloaded list when there is none (activation). Never changes a stored list.
+	 * Create the options on activation: on every site of a network activation, otherwise on this site.
+	 *
+	 * @param bool $network_wide Whether the plugin was network-activated.
+	 */
+	public static function activate( bool $network_wide = false ): void {
+		if ( $network_wide && is_multisite() ) {
+			self::create_on_every_site();
+			return;
+		}
+		self::create();
+	}
+
+	/**
+	 * Create the options on a site that a network-active plugin has just been given (wp_initialize_site).
+	 *
+	 * @param \WP_Site $site The new site.
+	 */
+	public static function create_for_new_site( \WP_Site $site ): void {
+		switch_to_blog( (int) $site->blog_id );
+		self::create();
+		restore_current_blog();
+	}
+
+	/**
+	 * Add the options when they are missing: the empty, autoloaded list, and the version (not
+	 * autoloaded, nothing reads it on a request). Never changes a stored value.
 	 */
 	public static function create(): void {
 		add_option( self::OPTION, array(), '', true );
+		add_option( self::VERSION_OPTION, PERFSTATUS_VERSION, '', false );
+	}
+
+	/**
+	 * Walk every site in ID order, a batch at a time, so a large network never loads all sites at once.
+	 */
+	private static function create_on_every_site(): void {
+		$offset = 0;
+		do {
+			$ids = get_sites(
+				array(
+					'fields'  => 'ids',
+					'number'  => self::SITE_BATCH,
+					'offset'  => $offset,
+					'orderby' => 'id',
+					'order'   => 'ASC',
+				)
+			);
+
+			$more = count( $ids ) === self::SITE_BATCH;
+			foreach ( $ids as $id ) {
+				switch_to_blog( (int) $id );
+				self::create();
+				restore_current_blog();
+			}
+			$offset += self::SITE_BATCH;
+		} while ( $more );
 	}
 
 	/**
