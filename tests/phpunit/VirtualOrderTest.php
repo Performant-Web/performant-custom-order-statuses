@@ -12,7 +12,14 @@ namespace Performant\OrderStatuses\Tests;
  */
 class VirtualOrderTest extends StatusTestCase {
 
-	public function test_virtual_only_order_moves_to_the_custom_status() {
+	/**
+	 * Runs once on HPOS and once on classic storage.
+	 *
+	 * @dataProvider storages
+	 * @param bool $hpos Storage.
+	 */
+	public function test_virtual_only_order_moves_to_the_custom_status( bool $hpos ) {
+		$this->use_storage( $hpos );
 		$this->store( array( 'wc-in-production' => 'In production' ) );
 
 		$product = new \WC_Product_Simple();
