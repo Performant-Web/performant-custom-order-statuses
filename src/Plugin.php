@@ -35,6 +35,7 @@ final class Plugin {
 			( new Status\Registrar() )->register();
 			Email\Guard::register();
 			self::register_email();
+			Delete\Mover::register();
 		}
 
 		if ( is_admin() ) {

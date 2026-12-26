@@ -23,6 +23,8 @@ class WC_Order {
 	public function get_date_created( $context = 'view' ) {}
 	/** @return int */
 	public function add_order_note( $note, $is_customer_note = 0, $added_by_user = false, $meta_data = array() ) {}
+	/** @return bool */
+	public function update_status( $new_status, $note = '', $manual = false ) {}
 }
 
 class WC_Settings_API {
@@ -117,3 +119,45 @@ function wc_format_datetime( $date, $format = '' ) {}
 
 /** @return string */
 function wc_get_template_html( $template_name, $args = array(), $template_path = '', $default_path = '' ) {}
+
+/** @return array<string, string> */
+function wc_get_order_statuses() {}
+
+/**
+ * @param array<string, mixed> $args
+ * @return WC_Order[]|int[]|object
+ */
+function wc_get_orders( $args ) {}
+
+// Action Scheduler, which ships with WooCommerce.
+
+class ActionScheduler_Store {
+	const STATUS_COMPLETE = 'complete';
+	const STATUS_PENDING  = 'pending';
+	const STATUS_RUNNING  = 'in-progress';
+	const STATUS_FAILED   = 'failed';
+	const STATUS_CANCELED = 'canceled';
+}
+
+class ActionScheduler_Action {
+	/** @return array<mixed> */
+	public function get_args() {}
+}
+
+/**
+ * @param array<mixed> $args
+ * @return int
+ */
+function as_enqueue_async_action( $hook, $args = array(), $group = '', $unique = false, $priority = 10 ) {}
+
+/**
+ * @param array<mixed>|null $args
+ * @return bool
+ */
+function as_has_scheduled_action( $hook, $args = null, $group = '' ) {}
+
+/**
+ * @param array<string, mixed> $args
+ * @return array<int, ActionScheduler_Action>
+ */
+function as_get_scheduled_actions( $args = array(), $return_format = OBJECT ) {}
