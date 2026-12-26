@@ -7,6 +7,7 @@
 
 namespace Performant\OrderStatuses\Admin;
 
+use Performant\OrderStatuses\Delete\Mover;
 use Performant\OrderStatuses\Status\KeyMaker;
 use Performant\OrderStatuses\Status\Repository;
 use Performant\OrderStatuses\Status\Validator;
@@ -28,6 +29,7 @@ final class StatusScreen {
 		$screen = new self();
 		add_action( 'admin_menu', array( $screen, 'add_menu' ) );
 		add_action( 'admin_post_' . self::ACTION, array( $screen, 'handle_save' ) );
+		add_action( 'admin_post_' . DeleteForm::ACTION, array( $screen, 'handle_delete' ) );
 	}
 
 	/**
@@ -86,13 +88,45 @@ final class StatusScreen {
 	}
 
 	/**
+	 * Delete a status: start the move of its orders, which removes it once none is left.
+	 */
+	public function handle_delete(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability.
+			wp_die( esc_html__( 'You do not have permission to do this.', 'performant-order-statuses' ), '', array( 'response' => 403 ) );
+		}
+		check_admin_referer( DeleteForm::ACTION );
+
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- Checked above.
+		$key = isset( $_POST['key'] ) && is_string( $_POST['key'] ) ? sanitize_text_field( wp_unslash( $_POST['key'] ) ) : '';
+		$to  = isset( $_POST['to'] ) && is_string( $_POST['to'] ) ? sanitize_text_field( wp_unslash( $_POST['to'] ) ) : '';
+        // phpcs:enable
+
+		if ( null === ( new Repository() )->get( $key ) ) {
+			$this->redirect( $this->delete_target( $key ) );
+		}
+
+		// With no orders, any valid target will do: the form has no select then.
+		if ( 0 === Mover::count( $key ) && '' === $to ) {
+			$to = 'wc-completed';
+		}
+
+		$result = Mover::start( $key, $to );
+		if ( 'invalid' === $result ) {
+			$this->redirect( $this->delete_target( $key ) + array( 'perfstatus_error' => 'target' ) );
+		}
+
+		$this->redirect( array( 'perfstatus_' . $result => '1' ) );
+	}
+
+	/**
 	 * The screen: the list, or the add or edit form.
 	 */
 	public function render_page(): void {
         // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display only; nothing is written.
 		$action = isset( $_GET['action'] ) ? sanitize_key( wp_unslash( $_GET['action'] ) ) : '';
 		$key    = isset( $_GET['key'] ) && is_string( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
-		$saved  = isset( $_GET['perfstatus_saved'] );
+		$notice = isset( $_GET['perfstatus_saved'] ) ? 'saved' : ( isset( $_GET['perfstatus_deleted'] ) ? 'deleted' : ( isset( $_GET['perfstatus_moving'] ) ? 'moving' : '' ) );
+		$error  = isset( $_GET['perfstatus_error'] );
         // phpcs:enable
 
 		echo '<div class="wrap">';
@@ -101,8 +135,10 @@ final class StatusScreen {
 		} elseif ( 'edit' === $action ) {
 			$status = ( new Repository() )->get( $key );
 			null === $status ? $this->render_missing() : ( new StatusForm() )->render( $status, $key, $this->url( array() ) );
+		} elseif ( 'delete' === $action ) {
+			$this->render_delete( $key, $error );
 		} else {
-			$this->render_list( $saved );
+			$this->render_list( $notice );
 		}
 		echo '</div>';
 	}
@@ -110,17 +146,22 @@ final class StatusScreen {
 	/**
 	 * The list of statuses, or the empty state.
 	 *
-	 * @param bool $saved Whether to show the "saved" notice.
+	 * @param string $notice 'saved', 'deleted', 'moving' or '' for no notice.
 	 */
-	private function render_list( bool $saved ): void {
+	private function render_list( string $notice ): void {
 		$statuses = ( new Repository() )->all();
 		$add_url  = $this->url( array( 'action' => 'add' ) );
 
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Order Statuses', 'performant-order-statuses' ) . '</h1> ';
 		echo '<a href="' . esc_url( $add_url ) . '" class="page-title-action">' . esc_html__( 'Add status', 'performant-order-statuses' ) . '</a><hr class="wp-header-end">';
 
-		if ( $saved ) {
-			echo '<div class="notice notice-success"><p>' . esc_html__( 'Status saved.', 'performant-order-statuses' ) . '</p></div>';
+		$messages = array(
+			'saved'   => __( 'Status saved.', 'performant-order-statuses' ),
+			'deleted' => __( 'Status deleted.', 'performant-order-statuses' ),
+			'moving'  => __( 'The orders are being moved. The status is deleted once every order is moved.', 'performant-order-statuses' ),
+		);
+		if ( isset( $messages[ $notice ] ) ) {
+			echo '<div class="notice notice-success"><p>' . esc_html( $messages[ $notice ] ) . '</p></div>';
 		}
 
 		if ( array() === $statuses ) {
@@ -129,13 +170,14 @@ final class StatusScreen {
 			return;
 		}
 
+		$moves = Mover::states();
 		echo '<table class="widefat striped"><thead><tr>';
 		foreach ( array( __( 'Name', 'performant-order-statuses' ), __( 'Key', 'performant-order-statuses' ), __( 'Customer email', 'performant-order-statuses' ), '' ) as $heading ) {
 			echo '<th>' . esc_html( $heading ) . '</th>';
 		}
 		echo '</tr></thead><tbody>';
 		foreach ( $statuses as $status ) {
-			$this->render_row( $status );
+			$this->render_row( $status, $moves[ $status['key'] ] ?? null );
 		}
 		echo '</tbody></table>';
 	}
@@ -143,9 +185,10 @@ final class StatusScreen {
 	/**
 	 * One row of the list.
 	 *
-	 * @param array<string, mixed> $status The status.
+	 * @param array<string, mixed>                  $status The status.
+	 * @param array{state: string, to: string}|null $move   Its move, if one is pending or failed.
 	 */
-	private function render_row( array $status ): void {
+	private function render_row( array $status, ?array $move ): void {
 		$colour = $status['colour'];
 		// The swatch is built only from a validated hex value (SPEC §6), so it is safe to print.
 		$swatch = Validator::is_hex( $colour ) ? '<span aria-hidden="true" style="display:inline-block;width:1em;height:1em;vertical-align:middle;margin-right:.4em;border:1px solid #c3c4c7;background:' . esc_attr( $colour ) . '"></span>' : '';
@@ -154,7 +197,56 @@ final class StatusScreen {
 		echo '<tr><td>' . $swatch . esc_html( $status['label'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $swatch is escaped above.
 		echo '<td><code>' . esc_html( $status['key'] ) . '</code></td>';
 		echo '<td>' . esc_html( $status['email'] ? __( 'On', 'performant-order-statuses' ) : __( 'Off', 'performant-order-statuses' ) ) . '</td>';
-		echo '<td><a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit', 'performant-order-statuses' ) . '</a></td></tr>';
+		echo '<td>' . $this->row_actions( $status, $move, $edit ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in row_actions().
+	}
+
+	/**
+	 * The links or the state at the end of a row.
+	 *
+	 * @param array<string, mixed>                  $status The status.
+	 * @param array{state: string, to: string}|null $move   Its move.
+	 * @param string                                $edit   The edit URL.
+	 */
+	private function row_actions( array $status, ?array $move, string $edit ): string {
+		if ( null !== $move && 'moving' === $move['state'] ) {
+			$names = wc_get_order_statuses();
+			/* translators: %s: the label of the status the orders move to. */
+			return esc_html( sprintf( __( 'Moving orders to %s…', 'performant-order-statuses' ), $names[ $move['to'] ] ?? $move['to'] ) );
+		}
+
+		$html = '';
+		if ( null !== $move ) {
+			$html = esc_html__( 'The move stopped. Delete again to continue.', 'performant-order-statuses' ) . ' ';
+		}
+		$delete = $this->url( $this->delete_target( $status['key'] ) );
+
+		return $html . '<a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit', 'performant-order-statuses' ) . '</a> | <a href="' . esc_url( $delete ) . '">' . esc_html__( 'Delete', 'performant-order-statuses' ) . '</a>';
+	}
+
+	/**
+	 * The delete confirmation for a key, or the missing page.
+	 *
+	 * @param string $key   The status key.
+	 * @param bool   $error Whether a refused post sent us back.
+	 */
+	private function render_delete( string $key, bool $error ): void {
+		$status = ( new Repository() )->get( $key );
+		null === $status
+			? $this->render_missing()
+			: ( new DeleteForm() )->render( $status, Mover::count( $key ), $error, $this->url( array() ) );
+	}
+
+	/**
+	 * The query args for the delete confirmation of a key.
+	 *
+	 * @param string $key The key.
+	 * @return array<string, string>
+	 */
+	private function delete_target( string $key ): array {
+		return array(
+			'action' => 'delete',
+			'key'    => $key,
+		);
 	}
 
 	/**

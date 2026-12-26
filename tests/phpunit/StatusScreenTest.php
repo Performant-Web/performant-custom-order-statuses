@@ -8,6 +8,7 @@
 namespace Performant\OrderStatuses\Tests;
 
 use Performant\OrderStatuses\Admin\StatusScreen;
+use Performant\OrderStatuses\Delete\Mover;
 use Performant\OrderStatuses\Status\Repository;
 use WP_UnitTestCase;
 use WPDieException;
@@ -23,6 +24,8 @@ class StatusScreenTest extends WP_UnitTestCase {
 		parent::set_up();
 		delete_option( self::OPTION );
 		Repository::flush_cache();
+		// A post status left registered by an earlier test would make the key maker pick a suffix.
+		unset( $GLOBALS['wp_post_statuses']['wc-in-production'] );
 		add_filter( 'wp_redirect', array( $this, 'catch_redirect' ) );
 		add_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
 		$admin = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
@@ -238,5 +241,146 @@ class StatusScreenTest extends WP_UnitTestCase {
 		$html   = $this->render();
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 		$this->assertStringContainsString( 'wc-s99', $html );
+	}
+
+	/**
+	 * Post the delete form; returns the redirect location.
+	 *
+	 * @param array<string, string> $fields Form fields.
+	 * @param string|null           $nonce  Nonce action, or null for none.
+	 */
+	private function post_delete( array $fields, ?string $nonce = 'perfstatus_delete' ): string {
+		$_REQUEST = $fields;
+		if ( null !== $nonce ) {
+			$_REQUEST['_wpnonce'] = wp_create_nonce( $nonce );
+		}
+		$_POST = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification -- A test double of the browser's post.
+
+		try {
+			( new StatusScreen() )->handle_delete();
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		}
+		$this->fail( 'No redirect.' );
+	}
+
+	/**
+	 * Store a status and give it orders.
+	 *
+	 * @param int $orders How many orders.
+	 */
+	private function status_with_orders( int $orders ): void {
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		if ( ! has_action( Mover::HOOK, array( Mover::class, 'run_batch' ) ) ) {
+			Mover::register();
+		}
+		as_unschedule_all_actions( Mover::HOOK );
+		$this->add_status();
+		\WC_Post_Types::register_post_status();
+		for ( $i = 0; $i < $orders; $i++ ) {
+			$order = wc_create_order();
+			$order->set_status( 'in-production' );
+			$order->save();
+		}
+	}
+
+	public function test_delete_page_without_orders_has_no_select_and_the_handler_removes_the_status() {
+		$this->status_with_orders( 0 );
+		$html = $this->render(
+			array(
+				'action' => 'delete',
+				'key'    => 'wc-in-production',
+			)
+		);
+		$this->assertStringContainsString( 'No orders have it.', $html );
+		$this->assertStringNotContainsString( '<select', $html );
+
+		$location = $this->post_delete( array( 'key' => 'wc-in-production' ) );
+		$this->assertStringContainsString( 'perfstatus_deleted=1', $location );
+		$this->assertNull( ( new Repository() )->get( 'wc-in-production' ) );
+	}
+
+	public function test_delete_page_with_orders_lists_targets_and_a_missing_target_changes_nothing() {
+		$this->status_with_orders( 3 );
+		$html = $this->render(
+			array(
+				'action' => 'delete',
+				'key'    => 'wc-in-production',
+			)
+		);
+		$this->assertStringContainsString( '3 orders have the status In production', $html );
+		$this->assertStringContainsString( 'value="wc-processing"', $html );
+		$this->assertStringNotContainsString( '<option value="wc-in-production"', $html );
+
+		$location = $this->post_delete( array( 'key' => 'wc-in-production' ) );
+		$this->assertStringContainsString( 'perfstatus_error=target', $location );
+		$this->assertNotNull( ( new Repository() )->get( 'wc-in-production' ) );
+		$this->assertSame( 3, Mover::count( 'wc-in-production' ) );
+		$again = $this->render(
+			array(
+				'action'           => 'delete',
+				'key'              => 'wc-in-production',
+				'perfstatus_error' => 'target',
+			)
+		);
+		$this->assertStringContainsString( 'Choose the status to move the orders to.', $again );
+	}
+
+	public function test_delete_with_a_target_enqueues_the_move_and_the_row_shows_it() {
+		$this->status_with_orders( 3 );
+		$location = $this->post_delete(
+			array(
+				'key' => 'wc-in-production',
+				'to'  => 'wc-processing',
+			)
+		);
+		$this->assertStringContainsString( 'perfstatus_moving=1', $location );
+		$pending = as_get_scheduled_actions(
+			array(
+				'hook'   => Mover::HOOK,
+				'status' => \ActionScheduler_Store::STATUS_PENDING,
+			),
+			'ids'
+		);
+		$this->assertCount( 1, $pending );
+		$this->assertStringContainsString( 'Moving orders to Processing…', html_entity_decode( $this->render(), ENT_QUOTES ) );
+		as_unschedule_all_actions( Mover::HOOK );
+	}
+
+	public function test_delete_refuses_other_roles_and_a_missing_nonce() {
+		$this->status_with_orders( 0 );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		try {
+			$this->post_delete( array( 'key' => 'wc-in-production' ) );
+			$this->fail( 'Expected a 403.' );
+		} catch ( WPDieException $e ) {
+			$this->assertSame( '403', $e->getMessage() );
+		}
+		$this->assertNotNull( ( new Repository() )->get( 'wc-in-production' ) );
+
+		$admin = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
+		$admin->add_cap( 'manage_woocommerce' );
+		wp_set_current_user( $admin->ID );
+		try {
+			$this->post_delete( array( 'key' => 'wc-in-production' ), null );
+			$this->fail( 'Expected the nonce to be refused.' );
+		} catch ( WPDieException $e ) {
+			$this->assertNotNull( ( new Repository() )->get( 'wc-in-production' ) );
+		}
+	}
+
+	public function test_delete_page_query_budget() {
+		global $wpdb;
+		$this->status_with_orders( 3 );
+		$before = $wpdb->num_queries;
+		$this->render(
+			array(
+				'action' => 'delete',
+				'key'    => 'wc-in-production',
+			)
+		);
+		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 	}
 }
