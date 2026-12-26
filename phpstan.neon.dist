@@ -8,5 +8,7 @@ parameters:
 		- performant-order-statuses.php
 		- uninstall.php
 		- src
+	scanFiles:
+		- tests/phpstan-stubs/woocommerce.php
 	bootstrapFiles:
 		- tests/phpstan-bootstrap.php

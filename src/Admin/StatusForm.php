@@ -7,6 +7,7 @@
 
 namespace Performant\OrderStatuses\Admin;
 
+use Performant\OrderStatuses\Email\StatusEmail;
 use Performant\OrderStatuses\Status\Validator;
 
 /**
@@ -53,8 +54,8 @@ final class StatusForm {
 			__( 'Email', 'performant-order-statuses' ),
 			'<label><input type="checkbox" id="perfstatus-email" name="email" value="1"' . checked( (bool) $values['email'], true, false ) . '> ' . esc_html__( 'Email the customer when an order moves to this status', 'performant-order-statuses' ) . '</label>'
 		);
-		$this->row( 'subject', __( 'Email subject', 'performant-order-statuses' ), $this->text( 'subject', $values['subject'] ), $errors['subject'] ?? '' );
-		$this->row( 'heading', __( 'Email heading', 'performant-order-statuses' ), $this->text( 'heading', $values['heading'] ), $errors['heading'] ?? '' );
+		$this->row( 'subject', __( 'Email subject', 'performant-order-statuses' ), $this->text( 'subject', $values['subject'], false, self::email_default( 'subject' ) ), $errors['subject'] ?? '' );
+		$this->row( 'heading', __( 'Email heading', 'performant-order-statuses' ), $this->text( 'heading', $values['heading'], false, self::email_default( 'heading' ) ), $errors['heading'] ?? '' );
 		echo '</table>';
 		submit_button( __( 'Save status', 'performant-order-statuses' ) );
 		echo '<p><a href="' . esc_url( $back_url ) . '">' . esc_html__( 'Back to the list', 'performant-order-statuses' ) . '</a></p></form>';
@@ -96,12 +97,29 @@ final class StatusForm {
 	/**
 	 * A text input, escaped.
 	 *
-	 * @param string $name     The field name.
-	 * @param mixed  $value    The value.
-	 * @param bool   $required Whether the browser should require it.
+	 * @param string $name        The field name.
+	 * @param mixed  $value       The value.
+	 * @param bool   $required    Whether the browser should require it.
+	 * @param string $placeholder The placeholder, or '' for none.
 	 */
-	private function text( string $name, $value, bool $required = false ): string {
-		return '<input type="text" class="regular-text" id="perfstatus-' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '"' . ( $required ? ' required' : '' ) . '>';
+	private function text( string $name, $value, bool $required = false, string $placeholder = '' ): string {
+		$extra = ( $required ? ' required' : '' ) . ( '' !== $placeholder ? ' placeholder="' . esc_attr( $placeholder ) . '"' : '' );
+
+		return '<input type="text" class="regular-text" id="perfstatus-' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '"' . $extra . '>';
+	}
+
+	/**
+	 * The email's default subject or heading, used when the field is left empty. StatusEmail extends
+	 * WooCommerce's WC_Email, so it is only asked when WooCommerce is loaded.
+	 *
+	 * @param string $field 'subject' or 'heading'.
+	 */
+	private static function email_default( string $field ): string {
+		if ( ! class_exists( 'WC_Email' ) ) {
+			return '';
+		}
+
+		return 'subject' === $field ? StatusEmail::default_subject() : StatusEmail::default_heading();
 	}
 
 	/**
