@@ -7,7 +7,7 @@
 | Slug | `performant-order-statuses` (free on WordPress.org: the plugin page redirected to search on 2026-12-25; recheck before submission). The display name keeps "for WooCommerce" at the end; the repository is `performant-custom-order-statuses` |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-26 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-order-statuses.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -53,7 +53,7 @@ Paid extensions were not read: no feature, price or count is claimed for them (�
 
 **Our angle in one sentence:** custom statuses that never touch WooCommerce's own emails, with one clearly optional email per status.
 
-**Parity with the closest competitor's free version.** The free plugins' pages and settings were not installed or read in detail (§15, 3), so this table lists what the research and the category's norm say a custom-status plugin does; the developer confirms against the closest free plugin before the first release.
+**Parity with the closest competitor's free version.** The closest free plugin, Custom Order Status Manager for WooCommerce, was read on 2026-12-26 from its WordPress.org page and the plugin information API (`bp-custom-order-status-for-woocommerce`; no plugin installed); its free features are the rows below that name them (§15, 3 resolved). Other rows state what the category's norm says a custom-status plugin does and were not re-read. Free features the page marks as premium (time-based transitions, reports, stock) are not rows.
 
 | Their free version | Ours (v0.1 / later / not doing) | Where |
 | --- | --- | --- |
@@ -65,6 +65,9 @@ Paid extensions were not read: no feature, price or count is claimed for them (�
 | Delete a status | v0.1 (orders are moved first) | F8 |
 | Per-status switches (paid, stock, reports) | later | §7 |
 | Move orders to a status after N days | later | §7 |
+| Status icon (the colour is the row above) | decide | — |
+| Default order status when a payment method pays (default and third-party gateways) | not doing | §6 7 |
+| Email to the store administrator when a status is set | not doing | §6 2 |
 
 ## 5. Search keywords
 
@@ -251,7 +254,7 @@ Install creates the options (empty list) and nothing else. Upgrade runs by `perf
 
 1. The exact WooCommerce hooks and the current database column limit for HPOS and classic status keys: the developer verifies the 20-character limit and the filter names by test on the current and previous WooCommerce; the first milestone is the key and the registration on both storage engines.
 2. Paid extensions' features: not reached ; the maintainers read their pages before the first release. Nothing in v0.1 depends on it.
-3. The closest free plugin's settings: the developer reads its page and confirms the parity table in §4 before the first release.
+3. Resolved 2026-12-26: the closest free plugin's page and plugin information (`bp-custom-order-status-for-woocommerce`, sources in §16) were read and the parity table in §4 was confirmed against them.
 4. Search volumes for §5: measured after release.
 5. How WooCommerce's block-based emails and the email preview show our email: the developer tests the email against F5 and F7 on the current release.
 6. Whether a status key that is also stored by another plugin's integrations needs a warning on delete: the developer decides the wording; no component waits.
@@ -260,4 +263,5 @@ Install creates the options (empty list) and nothing else. Upgrade runs by `perf
 
 - Plugin figures and the competitors' pages: `api.wordpress.org` plugin information and the plugin pages linked in §4 (read 2026-12-25; no competitor plugin was installed).
 - One-star topics: the plugins' review lists linked in §3 (read 2026-12-25).
+- Free features of `bp-custom-order-status-for-woocommerce`: its WordPress.org page and `api.wordpress.org` plugin information (read 2026-12-26; no plugin installed).
 - WooCommerce's order status registration, email class and bulk-action hooks: WooCommerce source and developer documentation, to verify against the current version by test (§15, 1).
