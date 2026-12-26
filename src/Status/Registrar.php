@@ -7,6 +7,8 @@
 
 namespace Performant\OrderStatuses\Status;
 
+use Performant\OrderStatuses\Display\StatusFilters;
+
 /**
  * Adds statuses to wc_get_order_statuses() and, for classic storage, as post statuses. It never
  * touches the paid, pending, stock or report lists (SPEC §6 Must never 7): a status WooCommerce
@@ -99,28 +101,19 @@ final class Registrar {
 
 	/**
 	 * The register_post_status() arguments WooCommerce uses for its own statuses. The label_count
-	 * is the array _n_noop() returns, built by hand because the label is the owner's, not a literal.
+	 * comes from StatusFilters, the filter-link text for a custom status.
 	 *
 	 * @param string $label The status label.
 	 * @return array<string, mixed>
 	 */
 	private static function post_status_args( string $label ): array {
-		$count = esc_html( str_replace( '%', '%%', $label ) ) . ' <span class="count">(%s)</span>';
-
 		return array(
 			'label'                     => $label,
 			'public'                    => false,
 			'exclude_from_search'       => false,
 			'show_in_admin_all_list'    => true,
 			'show_in_admin_status_list' => true,
-			'label_count'               => array(
-				0          => $count,
-				1          => $count,
-				'singular' => $count,
-				'plural'   => $count,
-				'context'  => null,
-				'domain'   => null,
-			),
+			'label_count'               => StatusFilters::label_count( $label ),
 		);
 	}
 }

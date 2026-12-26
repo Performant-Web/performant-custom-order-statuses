@@ -8,6 +8,7 @@
 namespace Performant\OrderStatuses\Tests;
 
 use Automattic\WooCommerce\Internal\Admin\Orders\ListTable;
+use Performant\OrderStatuses\Status\Registrar;
 
 /**
  * Covers the status links above the orders list, HPOS and classic, and filtering by them.
@@ -40,6 +41,80 @@ class StatusFiltersTest extends StatusTestCase {
 		// phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		return ( new \WP_Posts_List_Table( array( 'screen' => 'edit-shop_order' ) ) )->get_views();
+	}
+
+	/**
+	 * The ids the orders list shows when filtered by a status, from the list table's own query as the screen runs it.
+	 *
+	 * @param bool   $hpos   True for the HPOS list table.
+	 * @param string $status The status key the list is filtered by.
+	 * @return int[] Sorted ascending.
+	 */
+	private function listed_ids( bool $hpos, string $status ): array {
+		$request = $hpos ? array( 'status' => $status ) : array(
+			'post_type'   => 'shop_order',
+			'post_status' => $status,
+		);
+
+		// The list reads the request as the screen does: the same parameters the orders list URL carries.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		$get_before     = $_GET;
+		$request_before = $_REQUEST;
+		$_GET           = array_merge( $_GET, $request );
+		$_REQUEST       = array_merge( $_REQUEST, $request );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		try {
+			if ( $hpos ) {
+				$table    = new ListTable();
+				$property = new \ReflectionProperty( $table, 'order_type' );
+				$property->setValue( $table, 'shop_order' );
+				$table->prepare_items();
+				$ids = array_map(
+					static fn( $order ) => $order->get_id(),
+					$table->items
+				);
+			} else {
+				require_once ABSPATH . 'wp-admin/includes/class-wp-list-table.php';
+				require_once ABSPATH . 'wp-admin/includes/class-wp-posts-list-table.php';
+				set_current_screen( 'edit-shop_order' );
+				$table = new \WP_Posts_List_Table( array( 'screen' => 'edit-shop_order' ) );
+				$table->prepare_items();
+				// The classic rows come from the main query, which prepare_items() runs; $table->items stays empty.
+				$ids = wp_list_pluck( $GLOBALS['wp_query']->posts, 'ID' );
+			}
+		} finally {
+			// phpcs:disable WordPress.Security.NonceVerification.Recommended
+			$_GET     = $get_before;
+			$_REQUEST = $request_before;
+			// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		}
+
+		$ids = array_map( 'intval', $ids );
+		sort( $ids );
+
+		return $ids;
+	}
+
+	/**
+	 * Take this plugin's status filters off WooCommerce's hooks, and the status out of the post status list, as if
+	 * the plugin were not loaded.
+	 *
+	 * @param string $status The custom status key.
+	 */
+	private function unhook_our_filters( string $status ): void {
+		foreach ( array( 'wc_order_statuses', 'woocommerce_register_shop_order_post_statuses' ) as $hook ) {
+			foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks ?? array() as $priority => $callbacks ) {
+				foreach ( $callbacks as $callback ) {
+					if ( is_array( $callback['function'] ) && ( $callback['function'][0] ?? null ) instanceof Registrar ) {
+						remove_filter( $hook, $callback['function'], $priority );
+					}
+				}
+			}
+		}
+
+		unset( $GLOBALS['wp_post_statuses'][ $status ] );
+		\WC_Post_Types::register_post_status();
 	}
 
 	/**
@@ -84,7 +159,7 @@ class StatusFiltersTest extends StatusTestCase {
 	}
 
 	/**
-	 * Filtering by the custom status lists exactly its orders.
+	 * Filtering the list by the custom status shows exactly its orders.
 	 *
 	 * @dataProvider storages
 	 *
@@ -95,18 +170,28 @@ class StatusFiltersTest extends StatusTestCase {
 		$this->store( array( 'wc-in-production' => 'In production' ) );
 		$in_production = $this->create_orders( array( 'wc-in-production', 'wc-in-production', 'wc-in-production' ) );
 		$this->create_orders( array( 'wc-processing' ) );
+		// The classic list shows only what the user may read, so the screen's user is an administrator.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
-		$listed = wc_get_orders(
-			array(
-				'status' => 'wc-in-production',
-				'limit'  => -1,
-				'return' => 'ids',
-			)
-		);
-
-		sort( $listed );
 		sort( $in_production );
-		$this->assertSame( $in_production, $listed );
+		$this->assertSame( $in_production, $this->listed_ids( $hpos, 'wc-in-production' ) );
+	}
+
+	/**
+	 * Without this plugin's hooks the custom status has no link, so the link test above fails for the reason it names.
+	 *
+	 * @dataProvider storages
+	 *
+	 * @param bool $hpos True for HPOS.
+	 */
+	public function test_without_our_hooks_the_custom_status_has_no_link( bool $hpos ) {
+		$this->use_storage( $hpos );
+		$this->store( array( 'wc-in-production' => 'In production' ) );
+		$this->create_orders( array( 'wc-in-production', 'wc-processing' ) );
+
+		$this->unhook_our_filters( 'wc-in-production' );
+
+		$this->assertArrayNotHasKey( 'wc-in-production', $this->views( $hpos ) );
 	}
 
 	/**
@@ -126,6 +211,9 @@ class StatusFiltersTest extends StatusTestCase {
 
 	/**
 	 * Fifty orders, ten of them in five custom statuses, add at most two queries to the list's links (SPEC §10).
+	 *
+	 * The baseline is the same list with no custom statuses stored, the stricter of the two comparisons. Only
+	 * get_views() is measured, not rendering the list.
 	 *
 	 * @dataProvider storages
 	 *
