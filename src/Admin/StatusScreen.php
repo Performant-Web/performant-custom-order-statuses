@@ -154,6 +154,7 @@ final class StatusScreen {
 
 		echo '<h1 class="wp-heading-inline">' . esc_html__( 'Order Statuses', 'performant-order-statuses' ) . '</h1> ';
 		echo '<a href="' . esc_url( $add_url ) . '" class="page-title-action">' . esc_html__( 'Add status', 'performant-order-statuses' ) . '</a><hr class="wp-header-end">';
+		( new Notices() )->render();
 
 		$messages = array(
 			'saved'   => __( 'Status saved.', 'performant-order-statuses' ),
