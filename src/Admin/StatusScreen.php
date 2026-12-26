@@ -19,8 +19,7 @@ final class StatusScreen {
 	public const PAGE   = 'perfstatus';
 	public const ACTION = 'perfstatus_save';
 
-	private const DEFAULT_COLOUR = '#3366cc';
-	private const FIELDS         = array( 'label', 'colour', 'subject', 'heading' );
+	private const FIELDS = array( 'label', 'colour', 'subject', 'heading' );
 
 	/**
 	 * Hook the menu and the save handler. Called only in the admin.
@@ -98,10 +97,10 @@ final class StatusScreen {
 
 		echo '<div class="wrap">';
 		if ( 'add' === $action ) {
-			$this->render_form( array(), '' );
+			( new StatusForm() )->render( array(), '', $this->url( array() ) );
 		} elseif ( 'edit' === $action ) {
 			$status = ( new Repository() )->get( $key );
-			null === $status ? $this->render_missing() : $this->render_form( $status, $key );
+			null === $status ? $this->render_missing() : ( new StatusForm() )->render( $status, $key, $this->url( array() ) );
 		} else {
 			$this->render_list( $saved );
 		}
@@ -168,108 +167,6 @@ final class StatusScreen {
 	}
 
 	/**
-	 * The add or edit form. After a refused or failed save it shows the entered values and the messages.
-	 *
-	 * @param array<string, mixed> $status The stored status, or empty when adding.
-	 * @param string               $key    The key being edited, or '' when adding.
-	 */
-	private function render_form( array $status, string $key ): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
-		$failed = isset( $_GET['perfstatus_error'] ) && is_string( $_GET['perfstatus_error'] ) ? sanitize_text_field( wp_unslash( $_GET['perfstatus_error'] ) ) : '';
-		$values = $status + array(
-			'label'   => '',
-			'colour'  => self::DEFAULT_COLOUR,
-			'email'   => false,
-			'subject' => '',
-			'heading' => '',
-		);
-		$errors = array();
-
-		if ( '' !== $failed ) {
-			$values = $this->from_query() + $values;
-			// Re-check the entered values: the messages are the validator's, not copied through the URL.
-			$errors = 'save' === $failed ? array() : Validator::check( $values )['errors'];
-			$this->render_errors( $errors, 'save' === $failed );
-		}
-
-		$title = '' === $key ? __( 'Add status', 'performant-order-statuses' ) : __( 'Edit status', 'performant-order-statuses' );
-		$hex   = Validator::is_hex( $values['colour'] ) ? strtolower( $values['colour'] ) : self::DEFAULT_COLOUR;
-		$hex   = 4 === strlen( $hex ) ? '#' . $hex[1] . $hex[1] . $hex[2] . $hex[2] . $hex[3] . $hex[3] : $hex;
-
-		echo '<h1>' . esc_html( $title ) . '</h1>';
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';
-		wp_nonce_field( self::ACTION );
-		if ( '' !== $key ) {
-			echo '<input type="hidden" name="key" value="' . esc_attr( $key ) . '">';
-		}
-		echo '<table class="form-table" role="presentation">';
-		if ( '' !== $key ) {
-			$this->row( 'key', __( 'Key', 'performant-order-statuses' ), '<code id="perfstatus-key">' . esc_html( $key ) . '</code>' );
-		}
-		$this->row( 'label', __( 'Name', 'performant-order-statuses' ), $this->text( 'label', $values['label'], true ), $errors['label'] ?? '' );
-		$this->row(
-			'colour',
-			__( 'Colour', 'performant-order-statuses' ),
-			'<input type="color" id="perfstatus-colour" name="colour" value="' . esc_attr( $hex ) . '" oninput="this.nextElementSibling.textContent=this.value"> <code>' . esc_html( $hex ) . '</code>',
-			$errors['colour'] ?? ''
-		);
-		$this->row(
-			'email',
-			__( 'Email', 'performant-order-statuses' ),
-			'<label><input type="checkbox" id="perfstatus-email" name="email" value="1"' . checked( (bool) $values['email'], true, false ) . '> ' . esc_html__( 'Email the customer when an order moves to this status', 'performant-order-statuses' ) . '</label>'
-		);
-		$this->row( 'subject', __( 'Email subject', 'performant-order-statuses' ), $this->text( 'subject', $values['subject'] ), $errors['subject'] ?? '' );
-		$this->row( 'heading', __( 'Email heading', 'performant-order-statuses' ), $this->text( 'heading', $values['heading'] ), $errors['heading'] ?? '' );
-		echo '</table>';
-		submit_button( __( 'Save status', 'performant-order-statuses' ) );
-		echo '<p><a href="' . esc_url( $this->url( array() ) ) . '">' . esc_html__( 'Back to the list', 'performant-order-statuses' ) . '</a></p></form>';
-	}
-
-	/**
-	 * The notice at the top of a form that was refused or failed.
-	 *
-	 * @param array<string, string> $errors The messages by field.
-	 * @param bool                  $failed Whether the write itself failed.
-	 */
-	private function render_errors( array $errors, bool $failed ): void {
-		echo '<div class="notice notice-error">';
-		if ( $failed ) {
-			echo '<p>' . esc_html__( "The status couldn't be saved. Please try again.", 'performant-order-statuses' ) . '</p>';
-		}
-		foreach ( $errors as $message ) {
-			echo '<p>' . esc_html( $message ) . '</p>';
-		}
-		echo '</div>';
-	}
-
-	/**
-	 * One row of the form table. The control is already escaped HTML.
-	 *
-	 * @param string $id      The field id suffix.
-	 * @param string $label   The row label.
-	 * @param string $control Escaped HTML for the control.
-	 * @param string $error   The message for this field, if any.
-	 */
-	private function row( string $id, string $label, string $control, string $error = '' ): void {
-		echo '<tr><th scope="row"><label for="perfstatus-' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label></th><td>' . $control; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the caller.
-		if ( '' !== $error ) {
-			echo '<p class="description" style="color:#b32d2e">' . esc_html( $error ) . '</p>';
-		}
-		echo '</td></tr>';
-	}
-
-	/**
-	 * A text input, escaped.
-	 *
-	 * @param string $name     The field name.
-	 * @param mixed  $value    The value.
-	 * @param bool   $required Whether the browser should require it.
-	 */
-	private function text( string $name, $value, bool $required = false ): string {
-		return '<input type="text" class="regular-text" id="perfstatus-' . esc_attr( $name ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( (string) $value ) . '"' . ( $required ? ' required' : '' ) . '>';
-	}
-
-	/**
 	 * The entered values from a posted form, as query args for the redirect back.
 	 *
 	 * @param array<string, mixed> $post The unslashed post.
@@ -285,21 +182,6 @@ final class StatusScreen {
 		}
 
 		return $args;
-	}
-
-	/**
-	 * The entered values the redirect carried, sanitised.
-	 *
-	 * @return array<string, mixed>
-	 */
-	private function from_query(): array {
-		$values = array( 'email' => isset( $_GET['email'] ) && '1' === $_GET['email'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
-		foreach ( self::FIELDS as $field ) {
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
-			$values[ $field ] = isset( $_GET[ $field ] ) && is_string( $_GET[ $field ] ) ? sanitize_text_field( wp_unslash( $_GET[ $field ] ) ) : '';
-		}
-
-		return $values;
 	}
 
 	/**
