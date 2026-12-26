@@ -11,7 +11,10 @@
  * - `admin_post`: the same for `admin_post_*` and `admin_post_nopriv_*`;
  * - `rest`: the REST routes under `/perfstatus/` or with a callback in our plugin's folder;
  * - `nonce`: with `?nonce_for=<action>`, the current user's nonce for that action, so the spec can
- *   send a valid nonce from a user who lacks the capability.
+ *   send a valid nonce from a user who lacks the capability;
+ * - `statuses`: the raw `perfstatus_statuses` option, or false when absent.
+ *
+ * It also answers `e2e_restore_statuses`, which writes `statuses` back (see below).
  *
  * admin-ajax.php runs as an admin request, so the plugin's admin hooks are all registered by then.
  *
@@ -109,7 +112,29 @@ add_action(
 				'admin_post' => perfstatus_e2e_our_hooks( array( 'admin_post_', 'admin_post_nopriv_' ) ),
 				'rest'       => perfstatus_e2e_our_routes(),
 				'nonce'      => '' === $nonce_for ? '' : wp_create_nonce( $nonce_for ),
+				'statuses'   => get_option( 'perfstatus_statuses', false ),
 			)
 		);
+	}
+);
+
+/**
+ * Writes the status option back as the probe read it (`false` means it was absent), so a test's
+ * control status leaves nothing behind. Only for a user with `manage_woocommerce` and the nonce.
+ */
+add_action(
+	'wp_ajax_e2e_restore_statuses',
+	static function () {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) { // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's capability.
+			wp_send_json_error( null, 403 );
+		}
+		check_ajax_referer( 'e2e_restore_statuses', '_ajax_nonce' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+		$value = json_decode( wp_unslash( (string) ( $_POST['statuses'] ?? 'false' ) ), true );
+		if ( null === $value ) {
+			wp_send_json_error( null, 400 );
+		}
+		false === $value ? delete_option( 'perfstatus_statuses' ) : update_option( 'perfstatus_statuses', $value, true );
+		wp_send_json_success();
 	}
 );
