@@ -38,4 +38,5 @@ if ( ! Performant\OrderStatuses\Requirements::are_met( PHP_VERSION, get_bloginfo
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\OrderStatuses\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( Performant\OrderStatuses\Status\Repository::class, 'create' ) );
 add_action( 'plugins_loaded', array( Performant\OrderStatuses\Plugin::class, 'boot' ) );

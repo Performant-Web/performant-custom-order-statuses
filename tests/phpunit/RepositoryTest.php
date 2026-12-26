@@ -1,6 +1,6 @@
 <?php
 /**
- * Status\Repository: the list of custom statuses in one non-autoloaded option (SPEC §9, §6).
+ * Status\Repository: the list of custom statuses in one autoloaded option (SPEC §9, §6).
  *
  * @package Performant\OrderStatuses
  */
@@ -90,17 +90,34 @@ class RepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'wc-shipped' ), $repo->keys() );
 	}
 
-	public function test_option_is_stored_without_autoload() {
+	public function test_option_is_autoloaded() {
 		$repo = new Repository();
 		$repo->add( $this->status( 'wc-packed' ) );
 
+		$this->assertContains( $this->autoload_flag(), array( 'on', 'yes' ) );
+	}
+
+	public function test_create_adds_an_empty_autoloaded_list_once() {
+		Repository::create();
+
+		$this->assertSame( array(), get_option( self::OPTION ) );
+		$this->assertContains( $this->autoload_flag(), array( 'on', 'yes' ) );
+
+		( new Repository() )->add( $this->status( 'wc-packed' ) );
+		Repository::create();
+
+		$this->assertSame( array( 'wc-packed' ), ( new Repository() )->keys() );
+	}
+
+	/**
+	 * The stored autoload flag of the option.
+	 */
+	private function autoload_flag(): ?string {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No API exposes the autoload flag; this is the only way to read it.
-		$autoload = $wpdb->get_var(
+		return $wpdb->get_var(
 			$wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", self::OPTION )
 		);
-		$this->assertContains( $autoload, array( 'off', 'no' ) );
-		$this->assertArrayNotHasKey( self::OPTION, wp_load_alloptions() );
 	}
 
 	public function test_missing_or_garbage_option_reads_as_empty_and_is_not_rewritten() {

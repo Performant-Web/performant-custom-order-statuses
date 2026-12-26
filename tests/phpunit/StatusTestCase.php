@@ -1,0 +1,88 @@
+<?php
+/**
+ * Shared set-up for tests that need stored statuses and either order storage.
+ *
+ * @package Performant\OrderStatuses
+ */
+
+namespace Performant\OrderStatuses\Tests;
+
+use Automattic\WooCommerce\Internal\DataStores\Orders\CustomOrdersTableController;
+use Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer;
+use Automattic\WooCommerce\Internal\Features\FeaturesController;
+use Performant\OrderStatuses\Status\Repository;
+use WP_UnitTestCase;
+
+/**
+ * Stores statuses and switches between HPOS and classic storage.
+ */
+abstract class StatusTestCase extends WP_UnitTestCase {
+
+	/**
+	 * Keys stored by this test, unregistered as post statuses in tear_down so later tests don't see them.
+	 *
+	 * @var string[]
+	 */
+	private array $stored_keys = array();
+
+	public function set_up() {
+		parent::set_up();
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			$this->markTestSkipped( 'WooCommerce is not active.' );
+		}
+		\WC_Install::create_roles();
+		$this->store( array() );
+	}
+
+	public function tear_down() {
+		global $wp_post_statuses;
+		foreach ( $this->stored_keys as $key ) {
+			unset( $wp_post_statuses[ $key ] );
+		}
+		delete_option( 'perfstatus_statuses' );
+		Repository::flush_cache();
+		parent::tear_down();
+	}
+
+	/**
+	 * Data provider: both order storage engines.
+	 *
+	 * @return array<string, array{bool}>
+	 */
+	public static function storages(): array {
+		return array(
+			'hpos'    => array( true ),
+			'classic' => array( false ),
+		);
+	}
+
+	/**
+	 * Store statuses, key => label, and register post statuses again as the next request's init would.
+	 *
+	 * @param array<string, string> $statuses The statuses.
+	 */
+	protected function store( array $statuses ): void {
+		$list              = array();
+		$this->stored_keys = array_unique( array_merge( $this->stored_keys, array_keys( $statuses ) ) );
+		foreach ( $statuses as $key => $label ) {
+			$list[] = array(
+				'key'   => $key,
+				'label' => $label,
+			);
+		}
+		update_option( 'perfstatus_statuses', $list, true );
+		Repository::flush_cache();
+		\WC_Post_Types::register_post_status();
+	}
+
+	/**
+	 * Use HPOS (no sync) or classic storage for the rest of the test.
+	 *
+	 * @param bool $hpos True for HPOS.
+	 */
+	protected function use_storage( bool $hpos ): void {
+		update_option( DataSynchronizer::ORDERS_DATA_SYNC_ENABLED_OPTION, 'no' );
+		wc_get_container()->get( FeaturesController::class )->change_feature_enable( 'custom_order_tables', $hpos );
+		$this->assertSame( $hpos, wc_get_container()->get( CustomOrdersTableController::class )->custom_orders_table_usage_is_enabled() );
+	}
+}
