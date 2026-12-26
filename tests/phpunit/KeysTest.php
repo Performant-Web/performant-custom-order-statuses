@@ -7,6 +7,7 @@
 
 namespace Performant\OrderStatuses\Tests;
 
+use Automattic\WooCommerce\Internal\DataStores\Orders\OrdersTableDataStore;
 use Performant\OrderStatuses\Status\KeyMaker;
 use Performant\OrderStatuses\Status\Repository;
 use WP_UnitTestCase;
@@ -18,13 +19,25 @@ class KeysTest extends WP_UnitTestCase {
 
 	private const OPTION = 'perfstatus_statuses';
 
+	/**
+	 * Tables this test created, dropped again in tear_down().
+	 *
+	 * @var array<string>
+	 */
+	private array $created_tables = array();
+
 	public function set_up() {
 		parent::set_up();
 		delete_option( self::OPTION );
 		Repository::flush_cache();
+		$this->created_tables = array();
 	}
 
 	public function tear_down() {
+		global $wpdb;
+		foreach ( $this->created_tables as $table ) {
+			$wpdb->query( "DROP TABLE IF EXISTS `$table`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- names come from WooCommerce's schema; identifiers cannot be prepared.
+		}
 		delete_option( self::OPTION );
 		Repository::flush_cache();
 		parent::tear_down();
@@ -87,10 +100,44 @@ class KeysTest extends WP_UnitTestCase {
 		global $wpdb;
 		$this->assertGreaterThanOrEqual( 20, $this->column_length( $wpdb->posts, 'post_status' ) );
 
+		$this->ensure_order_tables();
 		$orders = $wpdb->prefix . 'wc_orders';
-		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $orders ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery
-			$this->assertGreaterThanOrEqual( 20, $this->column_length( $orders, 'status' ) );
+		$this->assertTrue( $this->table_exists( $orders ), "$orders must exist for this check" );
+		$this->assertGreaterThanOrEqual( 20, $this->column_length( $orders, 'status' ) );
+	}
+
+	/**
+	 * Creates WooCommerce's order tables through WooCommerce's own schema when the test database lacks them.
+	 * The tables are recorded so tear_down() drops only what this test created.
+	 */
+	private function ensure_order_tables(): void {
+		$this->assertTrue( class_exists( OrdersTableDataStore::class ), 'WooCommerce must be loaded for this test' );
+		$schema = wc_get_container()->get( OrdersTableDataStore::class )->get_database_schema();
+
+		preg_match_all( '/CREATE TABLE (\S+) \(/', $schema, $found );
+		$missing = array_values( array_filter( $found[1], fn( $table ) => ! $this->table_exists( $table ) ) );
+		if ( array() === $missing ) {
+			return;
 		}
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		dbDelta( $schema );
+		$this->created_tables = $missing;
+	}
+
+	/**
+	 * Probes the table rather than listing it: the test suite makes the tables it creates TEMPORARY,
+	 * and SHOW TABLES does not list those.
+	 *
+	 * @param string $table The table name, prefix included.
+	 * @return bool
+	 */
+	private function table_exists( string $table ): bool {
+		global $wpdb;
+		$quiet  = $wpdb->suppress_errors( true );
+		$exists = false !== $wpdb->query( "SELECT 1 FROM `$table` LIMIT 0" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the name comes from WooCommerce's schema; identifiers cannot be prepared.
+		$wpdb->suppress_errors( $quiet );
+		return $exists;
 	}
 
 	private function column_length( string $table, string $column ): int {
