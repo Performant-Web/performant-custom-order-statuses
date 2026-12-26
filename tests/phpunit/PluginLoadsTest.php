@@ -34,7 +34,7 @@ class PluginLoadsTest extends WP_UnitTestCase {
 	}
 
 	public function test_activation_creates_the_status_list() {
-		$this->assertNotFalse( has_action( 'activate_' . plugin_basename( PERFSTATUS_FILE ), array( Repository::class, 'create' ) ) );
+		$this->assertNotFalse( has_action( 'activate_' . plugin_basename( PERFSTATUS_FILE ), array( Repository::class, 'activate' ) ) );
 	}
 
 	public function test_boot_runs_once() {

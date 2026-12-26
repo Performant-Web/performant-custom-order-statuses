@@ -30,6 +30,7 @@ final class Plugin {
 
 		// The action fires only when WooCommerce is active, at its init, which comes after plugins_loaded.
 		add_action( 'before_woocommerce_init', array( self::class, 'declare_woocommerce_compatibility' ) );
+		self::hook_new_sites();
 
 		if ( class_exists( 'WooCommerce' ) ) {
 			( new Status\Registrar() )->register();
@@ -63,6 +64,26 @@ final class Plugin {
 		if ( class_exists( 'WC_Email', false ) ) {
 			Email\StatusEmail::register();
 		}
+	}
+
+	/**
+	 * On a network where the plugin is network-active, give each new site its options. Priority 20 runs
+	 * after WordPress has built the site's tables. get_site_option reads a value WordPress already loaded.
+	 */
+	public static function hook_new_sites(): void {
+		if ( ! is_multisite() || ! self::is_network_active() ) {
+			return;
+		}
+		add_action( 'wp_initialize_site', array( Status\Repository::class, 'create_for_new_site' ), 20 );
+	}
+
+	/**
+	 * Whether the plugin is network-active.
+	 */
+	private static function is_network_active(): bool {
+		$active = get_site_option( 'active_sitewide_plugins', array() );
+
+		return is_array( $active ) && isset( $active[ plugin_basename( PERFSTATUS_FILE ) ] );
 	}
 
 	/**
