@@ -11,7 +11,7 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [ 'admin_post_perfstatus_save' ];
+const ADMIN_POST: string[] = [ 'admin_post_perfstatus_delete', 'admin_post_perfstatus_save' ];
 const SAVE = '/wp-admin/admin-post.php';
 const LABEL = 'Security spec status';
 
@@ -29,6 +29,17 @@ test.describe( 'Org pain suite: our entry points', () => {
 	async function statusKeys( admin: APIRequestContext ): Promise< string[] > {
 		const html = await ( await admin.get( '/wp-admin/admin.php?page=perfstatus' ) ).text();
 		return [ ...html.matchAll( /<td><code>([^<]*)<\/code><\/td>/g ) ].map( ( match ) => match[ 1 ] );
+	}
+
+	/** A refused delete: no success redirect, and the status is still listed. */
+	async function expectDeleteRefused( who: APIRequestContext, admin: APIRequestContext, key: string, nonce: string | null, label: string ): Promise< void > {
+		const form: Record< string, string > = { action: 'perfstatus_delete', key, to: 'wc-completed' };
+		if ( nonce !== null ) {
+			form._wpnonce = nonce;
+		}
+		const response = await who.post( SAVE, { form, maxRedirects: 0 } );
+		expect( response.headers().location ?? '', `${ label }: no success redirect` ).not.toMatch( /perfstatus_(deleted|moving)/ );
+		expect( await statusKeys( admin ), `${ label }: the status is still listed` ).toContain( key );
 	}
 
 	/** A refused save: not a success redirect, and the status list is as it was. */
@@ -59,6 +70,34 @@ test.describe( 'Org pain suite: our entry points', () => {
 			await expectRefused( admin, admin, null, `${ LABEL } no nonce` );
 			await expectRefused( admin, admin, 'wrong-nonce', `${ LABEL } wrong nonce` );
 		} finally {
+			await Promise.all( [ admin.dispose(), visitor.dispose(), subscriber.dispose() ] );
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ user.id }`, params: { force: true, reassign: 1 } } );
+		}
+	} );
+
+	test( 'perfstatus_delete refuses anonymous users, subscribers and a missing or wrong nonce', async ( { requestUtils, baseURL } ) => {
+		const password = 'Subscriber-pass-1!';
+		const user = await requestUtils.createUser( { username: 'perfstatus_sub2', email: 'perfstatus_sub2@example.com', password, roles: [ 'subscriber' ] } );
+		const admin = await playwrightRequest.newContext( { baseURL, storageState: process.env.STORAGE_STATE_PATH } );
+		const visitor = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		const subscriber = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		const key = 'wc-security-delete';
+		try {
+			const own = async ( who: APIRequestContext, action: string ) =>
+				( ( await ( await who.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ action }` ) ).json() ) as Probe ).nonce;
+			await admin.post( SAVE, { form: { action: 'perfstatus_save', label: 'Security delete', colour: '#112233', _wpnonce: await own( admin, 'perfstatus_save' ) }, maxRedirects: 0 } );
+			expect( await statusKeys( admin ) ).toContain( key );
+
+			await subscriber.post( '/wp-login.php', { form: { log: 'perfstatus_sub2', pwd: password }, maxRedirects: 0 } );
+			const theirs = await own( subscriber, 'perfstatus_delete' );
+			expect( theirs, 'the subscriber has their own nonce' ).not.toBe( '' );
+
+			await expectDeleteRefused( visitor, admin, key, null, 'anonymous' );
+			await expectDeleteRefused( subscriber, admin, key, theirs, 'subscriber' );
+			await expectDeleteRefused( admin, admin, key, null, 'no nonce' );
+			await expectDeleteRefused( admin, admin, key, 'wrong-nonce', 'wrong nonce' );
+		} finally {
+			await admin.post( SAVE, { form: { action: 'perfstatus_delete', key, to: 'wc-completed', _wpnonce: await ( async () => ( ( await ( await admin.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perfstatus_delete' ) ).json() ) as Probe ).nonce )() }, maxRedirects: 0 } );
 			await Promise.all( [ admin.dispose(), visitor.dispose(), subscriber.dispose() ] );
 			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ user.id }`, params: { force: true, reassign: 1 } } );
 		}
