@@ -7,6 +7,8 @@
 
 namespace Performant\OrderStatuses\Tests;
 
+use Performant\OrderStatuses\Display\ListColours;
+use Performant\OrderStatuses\Status\Repository;
 use Performant\OrderStatuses\Status\Validator;
 use WP_UnitTestCase;
 
@@ -69,5 +71,62 @@ class ColourOutputTest extends WP_UnitTestCase {
 	 */
 	public function test_is_hex_refuses_every_hostile_string( string $colour ) {
 		$this->assertFalse( Validator::is_hex( $colour ) );
+	}
+
+	/**
+	 * The inline CSS the orders list prints for the given stored entries.
+	 *
+	 * @param array<int, array<string, string>> $entries Stored entries, written to the option directly.
+	 */
+	private function css_for( array $entries ): string {
+		wp_dequeue_style( 'perfstatus-order-list' );
+		wp_deregister_style( 'perfstatus-order-list' );
+		update_option( 'perfstatus_statuses', $entries );
+		Repository::flush_cache();
+		set_current_screen( 'edit-shop_order' );
+		( new ListColours() )->enqueue();
+
+		return implode( "\n", (array) wp_styles()->get_data( 'perfstatus-order-list', 'after' ) );
+	}
+
+	public function tear_down() {
+		set_current_screen( 'front' );
+		delete_option( 'perfstatus_statuses' );
+		Repository::flush_cache();
+		parent::tear_down();
+	}
+
+	public function test_a_stored_hostile_colour_prints_no_rule() {
+		$css = $this->css_for(
+			array(
+				array(
+					'key'    => 'wc-evil',
+					'label'  => 'Evil',
+					'colour' => '#fff;}body{display:none',
+				),
+			)
+		);
+
+		$this->assertStringNotContainsString( 'status-evil', $css );
+		$this->assertStringNotContainsString( ';}body', $css );
+		$this->assertStringNotContainsString( 'display', $css );
+	}
+
+	public function test_a_hostile_key_prints_only_safe_characters_in_the_selector() {
+		$css = $this->css_for(
+			array(
+				array(
+					'key'    => 'wc-a"><script>',
+					'label'  => 'X',
+					'colour' => '#3366cc',
+				),
+			)
+		);
+
+		$this->assertSame( 1, preg_match( '/\.status-([^{]*)\{/', $css, $m ) );
+		$this->assertSame( 1, preg_match( '/^[A-Za-z0-9_-]+$/', $m[1] ) );
+		foreach ( array( '<', '>', '"' ) as $char ) {
+			$this->assertStringNotContainsString( $char, $css );
+		}
 	}
 }

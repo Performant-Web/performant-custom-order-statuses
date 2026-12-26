@@ -1,0 +1,4 @@
+/* Shared chip rules. The per-status colours are added inline by Display\ListColours. */
+.order-status[class*="status-"] {
+	border: 0;
+}
