@@ -15,7 +15,9 @@ const ADMIN_POST: string[] = [ 'admin_post_perfstatus_delete', 'admin_post_perfs
 const SAVE = '/wp-admin/admin-post.php';
 const LABEL = 'Security spec status';
 
-type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
+const CONTROL = 'E2E control';
+
+type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string; statuses: unknown };
 
 test.describe( 'Org pain suite: our entry points', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
@@ -42,9 +44,8 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( await statusKeys( admin ), `${ label }: the status is still listed` ).toContain( key );
 	}
 
-	/** A refused save: not a success redirect, and the status list is as it was. */
-	async function expectRefused( who: APIRequestContext, admin: APIRequestContext, nonce: string | null, label: string ): Promise< void > {
-		const before = await statusKeys( admin );
+	/** A refused save: not a success redirect, and the status list is still `before`. */
+	async function expectRefused( who: APIRequestContext, admin: APIRequestContext, before: string[], nonce: string | null, label: string ): Promise< void > {
 		const form: Record< string, string > = { action: 'perfstatus_save', label, colour: '#112233' };
 		if ( nonce !== null ) {
 			form._wpnonce = nonce;
@@ -54,24 +55,62 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( await statusKeys( admin ), `${ label }: the status list is unchanged` ).toEqual( before );
 	}
 
+	/** Read the probe as `who`, with their own nonce for `action`. */
+	async function readProbe( who: APIRequestContext, action: string ): Promise< Probe > {
+		return ( await ( await who.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=${ action }` ) ).json() ) as Probe;
+	}
+
+	/** Write the status option back as the probe read it (see tests/e2e/fixtures/security-probe.php). */
+	async function restoreStatuses( admin: APIRequestContext, statuses: unknown ): Promise< void > {
+		const nonce = ( await readProbe( admin, 'e2e_restore_statuses' ) ).nonce;
+		const response = await admin.post( '/wp-admin/admin-ajax.php?action=e2e_restore_statuses', { form: { statuses: JSON.stringify( statuses ), _ajax_nonce: nonce } } );
+		expect( response.ok(), 'the statuses are restored' ).toBe( true );
+	}
+
+	/** The administrator's valid save of the control status. Its key is the one new key on the list. */
+	async function saveControl( admin: APIRequestContext, nonce: string ): Promise< void > {
+		const response = await admin.post( SAVE, { form: { action: 'perfstatus_save', label: CONTROL, colour: '#112233', _wpnonce: nonce }, maxRedirects: 0 } );
+		expect( response.headers().location ?? '', 'the administrator\'s valid save succeeds' ).toContain( 'perfstatus_saved' );
+	}
+
 	test( 'perfstatus_save refuses anonymous users, subscribers and a missing or wrong nonce', async ( { requestUtils, baseURL } ) => {
 		const password = 'Subscriber-pass-1!';
 		const user = await requestUtils.createUser( { username: 'perfstatus_sub', email: 'perfstatus_sub@example.com', password, roles: [ 'subscriber' ] } );
 		const admin = await playwrightRequest.newContext( { baseURL, storageState: process.env.STORAGE_STATE_PATH } );
 		const visitor = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
 		const subscriber = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		let snapshot: unknown = false;
+		let withoutControl: string[] = [];
 		try {
+			const start = await readProbe( admin, 'perfstatus_save' );
+			snapshot = start.statuses;
+			withoutControl = await statusKeys( admin );
+
 			await subscriber.post( '/wp-login.php', { form: { log: 'perfstatus_sub', pwd: password }, maxRedirects: 0 } );
-			const probe = ( await ( await subscriber.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perfstatus_save' ) ).json() ) as Probe;
+			const probe = await readProbe( subscriber, 'perfstatus_save' );
 			expect( probe.nonce, 'the subscriber has their own nonce' ).not.toBe( '' );
 
-			await expectRefused( visitor, admin, null, `${ LABEL } anonymous` );
-			await expectRefused( subscriber, admin, probe.nonce, `${ LABEL } subscriber` );
-			await expectRefused( admin, admin, null, `${ LABEL } no nonce` );
-			await expectRefused( admin, admin, 'wrong-nonce', `${ LABEL } wrong nonce` );
+			// The positive control: a valid save from the administrator adds one key. The list it leaves is the
+			// `before` every refusal must leave unchanged, so a refusal that never reached the handler would show.
+			await saveControl( admin, start.nonce );
+			const before = await statusKeys( admin );
+			expect( before, 'the control status is listed' ).toHaveLength( withoutControl.length + 1 );
+			expect( before.length, 'the list the refusals compare against is not empty' ).toBeGreaterThan( 0 );
+
+			await expectRefused( visitor, admin, before, null, `${ LABEL } anonymous` );
+			await expectRefused( subscriber, admin, before, probe.nonce, `${ LABEL } subscriber` );
+			await expectRefused( admin, admin, before, null, `${ LABEL } no nonce` );
+			await expectRefused( admin, admin, before, 'wrong-nonce', `${ LABEL } wrong nonce` );
+		} finally {
+			await restoreStatuses( admin, snapshot );
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ user.id }`, params: { force: true, reassign: 1 } } );
+		}
+		try {
+			expect( await statusKeys( admin ), 'no control status is left' ).toEqual( withoutControl );
+			const users = ( await requestUtils.rest( { method: 'GET', path: '/wp/v2/users', params: { search: 'perfstatus_sub' } } ) ) as { username: string }[];
+			expect( users.map( ( found ) => found.username ), 'the subscriber is deleted' ).not.toContain( 'perfstatus_sub' );
 		} finally {
 			await Promise.all( [ admin.dispose(), visitor.dispose(), subscriber.dispose() ] );
-			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ user.id }`, params: { force: true, reassign: 1 } } );
 		}
 	} );
 
