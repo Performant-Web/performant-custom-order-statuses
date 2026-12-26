@@ -160,7 +160,7 @@ On top of STANDARDS.md §1.
 | 8 | `Email\StatusEmail` | One `WC_Email` subclass per enabled status, added beside the core classes | Repository |
 | 9 | `Email\Guard` | Test-only helper and runtime check that the core email classes are untouched (reads, never writes) | none |
 | 10 | `Delete\Mover` | Moves a status's orders to another status in batches, with notes | Repository, Registrar |
-| 11 | `Admin\StatusScreen` | The list, add, edit and delete forms | Repository, Validator, Mover |
+| 11 | `Admin\StatusScreen` (with `Admin\StatusForm`, the add and edit form) | The list, add, edit and delete forms | Repository, Validator, Mover |
 | 12 | `Admin\Notices` | On our screen only: warnings (a key clash, a status with no label) | Repository |
 | 13 | `Lifecycle\Uninstall` | Cleans up unless "keep" is ticked | Repository |
 
