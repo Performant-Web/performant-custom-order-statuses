@@ -40,6 +40,8 @@ class ZeroQueriesTest extends StatusTestCase {
 		);
 		remove_all_filters( 'wc_order_statuses' );
 		remove_all_filters( 'woocommerce_register_shop_order_post_statuses' );
+		// Warm one-off work (rewrite rules, page lookups) that an earlier test may have left cold, so both counts compare like with like.
+		$this->queries_for_home();
 		$with_hooks_removed = $this->queries_for_home();
 
 		( new Registrar() )->register();
