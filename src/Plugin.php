@@ -33,6 +33,7 @@ final class Plugin {
 
 		if ( class_exists( 'WooCommerce' ) ) {
 			( new Status\Registrar() )->register();
+			self::register_email();
 		}
 
 		if ( is_admin() ) {
@@ -45,6 +46,21 @@ final class Plugin {
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfstatus_loaded' );
+	}
+
+	/**
+	 * Hook up the customer email. StatusEmail extends WC_Email, which WooCommerce loads only with its
+	 * mailer, so load that file first, from the path WooCommerce includes it from (include_once
+	 * keeps it to one copy). Parsing it costs no query.
+	 */
+	private static function register_email(): void {
+		$file = WC()->plugin_path() . '/includes/emails/class-wc-email.php';
+		if ( ! class_exists( 'WC_Email', false ) && is_readable( $file ) ) {
+			include_once $file;
+		}
+		if ( class_exists( 'WC_Email', false ) ) {
+			Email\StatusEmail::register();
+		}
 	}
 
 	/**

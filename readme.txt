@@ -18,3 +18,4 @@ Performant Custom Order Statuses for WooCommerce is in development and not yet r
 = 0.1.0 =
 * In development.
 * Custom statuses are registered with WooCommerce (HPOS and classic storage): orders can be given one from the edit screen, by code or by REST, with no effect on payment, stock or reports.
+* A status can email the customer when an order moves to it (off by default): one email of our own per status, beside WooCommerce's, sent to the order's billing email only, once per change. WooCommerce → Settings → Emails can turn it off, preview it and edit it; themes can override its template (woocommerce/emails/customer-status.php).
