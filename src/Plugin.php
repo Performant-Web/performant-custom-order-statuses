@@ -33,6 +33,7 @@ final class Plugin {
 
 		if ( class_exists( 'WooCommerce' ) ) {
 			( new Status\Registrar() )->register();
+			Email\Guard::register();
 			self::register_email();
 		}
 
