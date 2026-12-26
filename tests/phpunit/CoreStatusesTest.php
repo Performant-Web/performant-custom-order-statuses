@@ -12,7 +12,14 @@ namespace Performant\OrderStatuses\Tests;
  */
 class CoreStatusesTest extends StatusTestCase {
 
-	public function test_core_keys_labels_and_order_are_identical() {
+	/**
+	 * Runs once on HPOS and once on classic storage.
+	 *
+	 * @dataProvider storages
+	 * @param bool $hpos Storage.
+	 */
+	public function test_core_keys_labels_and_order_are_identical( bool $hpos ) {
+		$this->use_storage( $hpos );
 		$empty = wc_get_order_statuses();
 
 		$this->store(
@@ -27,7 +34,14 @@ class CoreStatusesTest extends StatusTestCase {
 		$this->assertSame( array_keys( $empty ), array_slice( array_keys( $with ), 0, count( $empty ) ) );
 	}
 
-	public function test_a_stored_key_that_clashes_with_a_core_key_changes_nothing() {
+	/**
+	 * Runs once on HPOS and once on classic storage.
+	 *
+	 * @dataProvider storages
+	 * @param bool $hpos Storage.
+	 */
+	public function test_a_stored_key_that_clashes_with_a_core_key_changes_nothing( bool $hpos ) {
+		$this->use_storage( $hpos );
 		$before = wc_get_order_statuses();
 		$this->store( array( 'wc-completed' => 'Done' ) );
 

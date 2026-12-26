@@ -25,7 +25,14 @@ class NoSideEffectsTest extends StatusTestCase {
 		);
 	}
 
-	public function test_stock_paid_state_and_lists_are_unchanged() {
+	/**
+	 * Runs once on HPOS and once on classic storage.
+	 *
+	 * @dataProvider storages
+	 * @param bool $hpos Storage.
+	 */
+	public function test_stock_paid_state_and_lists_are_unchanged( bool $hpos ) {
+		$this->use_storage( $hpos );
 		$without = $this->lists();
 		$this->store( array( 'wc-in-production' => 'In production' ) );
 		$this->assertSame( $without, $this->lists() );
