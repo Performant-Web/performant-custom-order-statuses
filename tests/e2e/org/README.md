@@ -6,7 +6,7 @@ The shared end-to-end tests every Performant plugin runs. They encode the factor
 | --- | --- | --- |
 | `lifecycle.spec.ts` | activate → main flow → deactivate → uninstall with a clean `debug.log` and nothing left behind | present |
 | `no-nags.spec.ts` | no notices from us outside our own screens | present |
-| `menus.spec.ts` | only the menu entries SPEC declares (WooCommerce → Order Statuses) | present; none until the screen exists |
+| `menus.spec.ts` | only the menu entries SPEC declares (WooCommerce → Order Statuses) | present; WooCommerce → Order Statuses |
 | `no-outbound.spec.ts` | no outbound request from our files with default settings, and no front-end request to a host the site doesn't ask without us | present |
 | `security.spec.ts` | every entry point of ours refuses anonymous users, subscribers and missing or wrong nonces | present; no entry point yet, and a new one fails the spec until it is added |
 | `autoload.spec.ts` | autoloaded options grow by at most 2 KB from before a first activation to after the main flow | present |
