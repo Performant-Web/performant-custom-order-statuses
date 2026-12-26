@@ -336,7 +336,11 @@ class StatusScreenTest extends WP_UnitTestCase {
 				'to'  => 'wc-processing',
 			)
 		);
-		$this->assertStringContainsString( 'perfstatus_moving=1', $location );
+		$this->assertStringContainsString( 'perfstatus_moving=3', $location );
+		$this->assertStringContainsString( 'perfstatus_to=wc-processing', $location );
+		$notice = array( 'perfstatus_to' => 'wc-processing' );
+		$this->assertStringContainsString( 'Moving 3 orders to Processing. The status is deleted once every order is moved.', $this->render( $notice + array( 'perfstatus_moving' => '3' ) ) );
+		$this->assertStringContainsString( 'Moving 1 order to Processing.', $this->render( $notice + array( 'perfstatus_moving' => '1' ) ) );
 		$pending = as_get_scheduled_actions(
 			array(
 				'hook'   => Mover::HOOK,
@@ -382,5 +386,32 @@ class StatusScreenTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
+	}
+
+	public function test_a_second_delete_with_another_target_queues_nothing() {
+		$this->status_with_orders( 3 );
+		$this->post_delete(
+			array(
+				'key' => 'wc-in-production',
+				'to'  => 'wc-processing',
+			)
+		);
+		$location = $this->post_delete(
+			array(
+				'key' => 'wc-in-production',
+				'to'  => 'wc-completed',
+			)
+		);
+		$this->assertStringContainsString( 'perfstatus_to=wc-processing', $location );
+		$pending = as_get_scheduled_actions(
+			array(
+				'hook'   => Mover::HOOK,
+				'group'  => 'perfstatus',
+				'status' => \ActionScheduler_Store::STATUS_PENDING,
+			),
+		);
+		$this->assertCount( 1, $pending );
+		$this->assertSame( array( 'wc-in-production', 'wc-processing' ), array_values( reset( $pending )->get_args() ) );
+		as_unschedule_all_actions( Mover::HOOK );
 	}
 }

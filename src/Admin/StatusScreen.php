@@ -105,9 +105,13 @@ final class StatusScreen {
 			$this->redirect( $this->delete_target( $key ) );
 		}
 
-		// With no orders, any valid target will do: the form has no select then.
-		if ( 0 === Mover::count( $key ) && '' === $to ) {
-			$to = 'wc-completed';
+		$orders = Mover::count( $key );
+		$to     = 0 === $orders && '' === $to ? 'wc-completed' : $to; // No orders: any valid target will do.
+
+		// One move at a time: a second POST must not queue another target (SPEC §6).
+		$running = Mover::state( $key );
+		if ( 'moving' === ( $running['state'] ?? '' ) ) {
+			$this->redirect( $this->moving_args( $orders, $running['to'] ) );
 		}
 
 		$result = Mover::start( $key, $to );
@@ -115,7 +119,21 @@ final class StatusScreen {
 			$this->redirect( $this->delete_target( $key ) + array( 'perfstatus_error' => 'target' ) );
 		}
 
-		$this->redirect( array( 'perfstatus_' . $result => '1' ) );
+		$this->redirect( 'moving' === $result ? $this->moving_args( $orders, $to ) : array( 'perfstatus_' . $result => '1' ) );
+	}
+
+	/**
+	 * The query args of the moving notice.
+	 *
+	 * @param int    $orders How many orders are to move.
+	 * @param string $to     The target status key.
+	 * @return array<string, string>
+	 */
+	private function moving_args( int $orders, string $to ): array {
+		return array(
+			'perfstatus_moving' => (string) $orders,
+			'perfstatus_to'     => $to,
+		);
 	}
 
 	/**
@@ -159,7 +177,7 @@ final class StatusScreen {
 		$messages = array(
 			'saved'   => __( 'Status saved.', 'performant-order-statuses' ),
 			'deleted' => __( 'Status deleted.', 'performant-order-statuses' ),
-			'moving'  => __( 'The orders are being moved. The status is deleted once every order is moved.', 'performant-order-statuses' ),
+			'moving'  => ( new StatusRow() )->moving_message(),
 		);
 		if ( isset( $messages[ $notice ] ) ) {
 			echo '<div class="notice notice-success"><p>' . esc_html( $messages[ $notice ] ) . '</p></div>';
@@ -172,56 +190,21 @@ final class StatusScreen {
 		}
 
 		$moves = Mover::states();
+		$row   = new StatusRow();
 		echo '<table class="widefat striped"><thead><tr>';
 		foreach ( array( __( 'Name', 'performant-order-statuses' ), __( 'Key', 'performant-order-statuses' ), __( 'Customer email', 'performant-order-statuses' ), '' ) as $heading ) {
 			echo '<th>' . esc_html( $heading ) . '</th>';
 		}
 		echo '</tr></thead><tbody>';
 		foreach ( $statuses as $status ) {
-			$this->render_row( $status, $moves[ $status['key'] ] ?? null );
+			$row->render(
+				$status,
+				$moves[ $status['key'] ] ?? null,
+				$this->url( $this->target( $status['key'] ) ),
+				$this->url( $this->delete_target( $status['key'] ) )
+			);
 		}
 		echo '</tbody></table>';
-	}
-
-	/**
-	 * One row of the list.
-	 *
-	 * @param array<string, mixed>                  $status The status.
-	 * @param array{state: string, to: string}|null $move   Its move, if one is pending or failed.
-	 */
-	private function render_row( array $status, ?array $move ): void {
-		$colour = $status['colour'];
-		// The swatch is built only from a validated hex value (SPEC §6), so it is safe to print.
-		$swatch = Validator::is_hex( $colour ) ? '<span aria-hidden="true" style="display:inline-block;width:1em;height:1em;vertical-align:middle;margin-right:.4em;border:1px solid #c3c4c7;background:' . esc_attr( $colour ) . '"></span>' : '';
-		$edit   = $this->url( $this->target( $status['key'] ) );
-
-		echo '<tr><td>' . $swatch . esc_html( $status['label'] ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $swatch is escaped above.
-		echo '<td><code>' . esc_html( $status['key'] ) . '</code></td>';
-		echo '<td>' . esc_html( $status['email'] ? __( 'On', 'performant-order-statuses' ) : __( 'Off', 'performant-order-statuses' ) ) . '</td>';
-		echo '<td>' . $this->row_actions( $status, $move, $edit ) . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in row_actions().
-	}
-
-	/**
-	 * The links or the state at the end of a row.
-	 *
-	 * @param array<string, mixed>                  $status The status.
-	 * @param array{state: string, to: string}|null $move   Its move.
-	 * @param string                                $edit   The edit URL.
-	 */
-	private function row_actions( array $status, ?array $move, string $edit ): string {
-		if ( null !== $move && 'moving' === $move['state'] ) {
-			$names = wc_get_order_statuses();
-			/* translators: %s: the label of the status the orders move to. */
-			return esc_html( sprintf( __( 'Moving orders to %s…', 'performant-order-statuses' ), $names[ $move['to'] ] ?? $move['to'] ) );
-		}
-
-		$html = '';
-		if ( null !== $move ) {
-			$html = esc_html__( 'The move stopped. Delete again to continue.', 'performant-order-statuses' ) . ' ';
-		}
-		$delete = $this->url( $this->delete_target( $status['key'] ) );
-
-		return $html . '<a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit', 'performant-order-statuses' ) . '</a> | <a href="' . esc_url( $delete ) . '">' . esc_html__( 'Delete', 'performant-order-statuses' ) . '</a>';
 	}
 
 	/**

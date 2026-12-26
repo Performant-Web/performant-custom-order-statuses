@@ -2,7 +2,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 // SPEC §12 F8 delete-status: the screen's main flow, with the queue run from Scheduled Actions (no CLI).
 test( 'delete a status, move its order to Completed, and the status is gone', async ( { admin, page, requestUtils } ) => {
-	const name = `Doomed ${ Date.now() }`;
+	const name = `Doomed ${ test.info().testId }`;
 	const row = page.locator( 'tr', { hasText: name } );
 
 	await admin.visitAdminPage( 'admin.php', 'page=perfstatus&action=add' );
@@ -17,6 +17,7 @@ test( 'delete a status, move its order to Completed, and the status is gone', as
 	await expect( page.getByText( `1 order has the status ${ name }` ) ).toBeVisible();
 	await page.getByLabel( 'Move them to' ).selectOption( { label: 'Completed' } );
 	await page.getByRole( 'button', { name: 'Move orders and delete' } ).click();
+	await expect( page.getByText( 'Moving 1 order to Completed. The status is deleted once every order is moved.' ) ).toBeVisible();
 	await expect( row ).toContainText( 'Moving orders to Completed' );
 
 	// Run the queue as the owner would: Scheduled Actions, the pending move, "Run".
