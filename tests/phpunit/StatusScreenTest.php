@@ -243,6 +243,32 @@ class StatusScreenTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'wc-s99', $html );
 	}
 
+	public function test_list_with_100_statuses_and_one_pending_move_stays_within_budget() {
+		global $wpdb;
+		$this->status_with_orders( 3 );
+		$this->assertSame( 'moving', Mover::start( 'wc-in-production', 'wc-completed' ) );
+
+		$list = (array) get_option( self::OPTION, array() );
+		for ( $i = 0; $i < 99; $i++ ) {
+			$list[] = array(
+				'key'     => 'wc-s' . $i,
+				'label'   => 'S' . $i,
+				'colour'  => '#ff8800',
+				'email'   => false,
+				'subject' => '',
+				'heading' => '',
+			);
+		}
+		update_option( self::OPTION, $list, false );
+		Repository::flush_cache();
+
+		$before = $wpdb->num_queries;
+		$html   = $this->render();
+		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
+		$this->assertStringContainsString( 'Moving orders to Completed…', $html );
+		as_unschedule_all_actions( Mover::HOOK );
+	}
+
 	/**
 	 * Post the delete form; returns the redirect location.
 	 *

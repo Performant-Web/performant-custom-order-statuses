@@ -124,79 +124,72 @@ final class Mover {
 	 * @return array{state: string, to: string}|null Null when no move is pending or failed.
 	 */
 	public static function state( string $key ): ?array {
-		foreach ( self::STATES as $status => $state ) {
-			$to = self::target_of( $key, $status );
-			if ( null !== $to ) {
-				return array(
-					'state' => $state,
-					'to'    => $to,
-				);
-			}
-		}
-
-		return null;
+		return self::states()[ $key ] ?? null;
 	}
 
 	/**
-	 * The state of every status with a pending, running or failed move, in one pass (three queries
-	 * however many statuses there are), for the list.
+	 * The state of every status with a pending, running or failed move, in one lookup however many
+	 * statuses there are, for the list. A move in flight wins over a failed one; the newest action of a
+	 * status wins within its state.
 	 *
 	 * @return array<string, array{state: string, to: string}> By status key.
 	 */
 	public static function states(): array {
-		$found = array();
-		// Lowest priority first, so a pending move overwrites a failed one; the newest action of a status wins.
-		foreach ( array_reverse( self::STATES, true ) as $status => $state ) {
-			$seen = array();
-			foreach ( self::actions( $status ) as $action ) {
-				$args = $action->get_args();
-				if ( is_string( $args['from'] ?? null ) && is_string( $args['to'] ?? null ) && ! isset( $seen[ $args['from'] ] ) ) {
-					$seen[ $args['from'] ]  = true;
-					$found[ $args['from'] ] = array(
-						'state' => $state,
-						'to'    => $args['to'],
-					);
-				}
+		$found   = array();
+		$actions = as_get_scheduled_actions(
+			array(
+				'hook'     => self::HOOK,
+				'group'    => self::GROUP,
+				'status'   => array_keys( self::STATES ),
+				'orderby'  => 'date',
+				'order'    => 'DESC',
+				'per_page' => 100,
+			)
+		);
+
+		$failed = null;
+		foreach ( $actions as $id => $action ) {
+			$args = $action->get_args();
+			if ( ! is_string( $args['from'] ?? null ) || ! is_string( $args['to'] ?? null ) ) {
+				continue;
 			}
+			// Only a pending action is told from its class; a finished one is running or failed, looked up once.
+			if ( is_a( $action, 'ActionScheduler_FinishedAction' ) ) {
+				$failed ??= self::failed_ids();
+				$state    = in_array( (int) $id, $failed, true ) ? 'failed' : 'moving';
+			} else {
+				$state = 'moving';
+			}
+			if ( isset( $found[ $args['from'] ] ) && ( 'failed' === $state || 'moving' === $found[ $args['from'] ]['state'] ) ) {
+				continue;
+			}
+			$found[ $args['from'] ] = array(
+				'state' => $state,
+				'to'    => $args['to'],
+			);
 		}
 
 		return $found;
 	}
 
 	/**
-	 * The move actions in an Action Scheduler status, newest first.
+	 * The ids of the failed move actions.
 	 *
-	 * @param string $status An Action Scheduler status.
-	 * @return \ActionScheduler_Action[]
+	 * @return int[]
 	 */
-	private static function actions( string $status ): array {
-		return as_get_scheduled_actions(
+	private static function failed_ids(): array {
+		$ids = as_get_scheduled_actions(
 			array(
 				'hook'     => self::HOOK,
 				'group'    => self::GROUP,
-				'status'   => $status,
-				'orderby'  => 'date',
-				'order'    => 'DESC',
+				'status'   => \ActionScheduler_Store::STATUS_FAILED,
 				'per_page' => 100,
-			)
+			),
+			'ids'
 		);
-	}
 
-	/**
-	 * The target of the newest action in a status that moves $key, or null.
-	 *
-	 * @param string $key    The status key.
-	 * @param string $status An Action Scheduler status.
-	 */
-	private static function target_of( string $key, string $status ): ?string {
-		foreach ( self::actions( $status ) as $action ) {
-			$args = $action->get_args();
-			if ( ( $args['from'] ?? null ) === $key && is_string( $args['to'] ?? null ) ) {
-				return $args['to'];
-			}
-		}
-
-		return null;
+		// The stubs type the result as actions; with 'ids' it is ids.
+		return array_map( 'intval', array_values( (array) $ids ) ); // @phpstan-ignore argument.type
 	}
 
 	/**
