@@ -19,9 +19,13 @@ final class ListColours {
 	private const HANDLE = 'perfstatus-order-list';
 
 	/**
-	 * Hook the enqueue. Called only in the admin.
+	 * Hook the enqueue. Called only in the admin, and does nothing without WooCommerce.
 	 */
 	public static function register(): void {
+		// Without WooCommerce there are no orders screens to change (SPEC §12).
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return;
+		}
 		add_action( 'admin_enqueue_scripts', array( new self(), 'enqueue' ) );
 	}
 

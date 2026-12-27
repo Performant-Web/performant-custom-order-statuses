@@ -18,9 +18,13 @@ use Performant\OrderStatuses\Status\Repository;
 final class Actions {
 
 	/**
-	 * Hook the menu entries on the HPOS and classic orders screens. Called only in the admin.
+	 * Hook the menu entries on the HPOS and classic orders screens. Called only in the admin; does nothing without WooCommerce.
 	 */
 	public static function register(): void {
+		// Without WooCommerce there are no orders screens to change (SPEC §12).
+		if ( ! class_exists( 'WooCommerce' ) ) {
+			return;
+		}
 		$actions = new self();
 		add_filter( 'bulk_actions-woocommerce_page_wc-orders', array( $actions, 'add' ) );
 		add_filter( 'bulk_actions-edit-shop_order', array( $actions, 'add' ) );

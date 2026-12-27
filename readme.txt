@@ -76,3 +76,4 @@ Paste the Copy diagnostics block from WooCommerce → Order Statuses, or from To
 * WP-CLI: `wp performant-statuses list` shows each custom status with its colour, email setting and order count; `wp performant-statuses move <from> <to>` moves every order holding one status to another, 50 at a time, with a note on each, and asks first unless `--yes` is given. The status itself is not deleted.
 * Bulk actions on the orders list (HPOS and classic): "Change status to …" for each custom status, one order note per order.
 * WooCommerce → Order Statuses ends with a Keep data box (keep the statuses and email settings when the plugin is deleted) and a Copy diagnostics block, also shown in Site Health → Info.
+* With WooCommerce inactive the plugin loads nothing: no menu, no orders-list style and no bulk actions, and no PHP notice; WordPress's Plugins screen says the plugin needs WooCommerce. Stored statuses are kept.
