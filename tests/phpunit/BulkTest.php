@@ -44,6 +44,15 @@ class BulkTest extends StatusTestCase {
 	}
 
 	/**
+	 * The bulk nonce the screen sends: HPOS's list table checks 'bulk-orders', the classic screen 'bulk-posts'.
+	 *
+	 * @param bool $hpos True for HPOS.
+	 */
+	private function bulk_nonce( bool $hpos ): string {
+		return wp_create_nonce( $hpos ? 'bulk-orders' : 'bulk-posts' );
+	}
+
+	/**
 	 * Create orders in a status.
 	 *
 	 * @param int    $count  How many.
@@ -80,56 +89,75 @@ class BulkTest extends StatusTestCase {
 	}
 
 	/**
-	 * Run the bulk action as the list does. Returns true when it ran, false when it was refused.
+	 * Run one step with the screen's two stops in place: a wp_die() or a redirect ends it.
 	 *
-	 * @param bool   $hpos  True for HPOS.
-	 * @param int[]  $ids   The order ids.
-	 * @param string $nonce The bulk nonce to send, or '' for none.
+	 * @param callable $step The step.
+	 * @return string 'refused' when wp_die() ran, 'ran' when a redirect did, 'not-reached' when neither did.
 	 */
-	private function run_bulk( bool $hpos, array $ids, string $nonce ): bool {
-		if ( ! $hpos ) {
-			// On the classic screen wp-admin/edit.php checks the capability and the nonce before this runs.
-			if ( ! $this->can_edit_orders() || '' === $nonce ) {
-				return false;
-			}
-			require_once WC_ABSPATH . 'includes/admin/list-tables/class-wc-admin-list-table-orders.php';
-			( new \WC_Admin_List_Table_Orders() )->handle_bulk_actions( admin_url( 'edit.php?post_type=shop_order' ), 'mark_in-production', $ids );
-
-			return true;
+	private function outcome( callable $step ): string {
+		$refuse      = static function () {
+			throw new \RuntimeException( 'refused' );
+		};
+		$redirect    = static function () {
+			throw new \RuntimeException( 'ran' );
+		};
+		$die_handler = static fn() => $refuse;
+		add_filter( 'wp_die_handler', $die_handler );
+		add_filter( 'wp_redirect', $redirect );
+		try {
+			$step();
+			return 'not-reached';
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		} finally {
+			remove_filter( 'wp_die_handler', $die_handler );
+			remove_filter( 'wp_redirect', $redirect );
 		}
+	}
 
+	/**
+	 * Run the bulk action as the screen does, through the gate that decides it.
+	 *
+	 * @param bool   $hpos   True for HPOS.
+	 * @param int[]  $ids    The order ids.
+	 * @param string $nonce  The bulk nonce to send, or '' for none.
+	 * @param string $action The bulk action.
+	 * @return string 'ran', 'refused' (a gate stopped it) or 'not-reached'.
+	 */
+	private function run_bulk( bool $hpos, array $ids, string $nonce, string $action = 'mark_in-production' ): string {
 		$_REQUEST = array(
-			'action'   => 'mark_in-production',
+			'action'   => $action,
 			'id'       => $ids,
+			'post'     => $ids,
 			'_wpnonce' => $nonce,
 		);
-		$stop     = static function () {
-			throw new \RuntimeException( 'stop' );
-		};
-		add_filter( 'wp_redirect', $stop ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress hook.
-		add_filter( 'wp_die_handler', static fn() => $stop );
+
+		if ( ! $hpos ) {
+			// wp-admin/edit.php checks the nonce and the capability before WooCommerce's handler runs.
+			$post_type = get_post_type_object( 'shop_order' );
+			$gate      = $this->outcome(
+				static function () use ( $post_type ) {
+					check_admin_referer( 'bulk-posts' );
+					if ( ! current_user_can( $post_type->cap->edit_posts ) ) {
+						wp_die( 'Not allowed' );
+					}
+				}
+			);
+			if ( 'not-reached' !== $gate ) {
+				return 'refused';
+			}
+
+			require_once WC_ABSPATH . 'includes/admin/list-tables/class-wc-admin-list-table-orders.php';
+			( new \WC_Admin_List_Table_Orders() )->handle_bulk_actions( admin_url( 'edit.php?post_type=shop_order' ), $action, $ids );
+
+			return 'ran';
+		}
 
 		$table = new ListTable();
 		( new \ReflectionProperty( $table, 'order_type' ) )->setValue( $table, 'shop_order' );
 		( new \ReflectionProperty( $table, 'wp_post_type' ) )->setValue( $table, get_post_type_object( 'shop_order' ) );
 
-		$ran = false;
-		try {
-			$table->handle_bulk_actions();
-		} catch ( \RuntimeException $e ) {
-			$ran = true;
-		}
-		remove_filter( 'wp_redirect', $stop );
-
-		return $ran && '' !== $nonce && $this->can_edit_orders();
-	}
-
-	/**
-	 * Whether the current user may edit other users' orders.
-	 */
-	private function can_edit_orders(): bool {
-		// phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce's own capability.
-		return current_user_can( 'edit_others_shop_orders' );
+		return $this->outcome( array( $table, 'handle_bulk_actions' ) );
 	}
 
 	/**
@@ -179,7 +207,7 @@ class BulkTest extends StatusTestCase {
 		$notes = array_map( array( $this, 'note_count' ), $ids );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 
-		$this->assertTrue( $this->run_bulk( $hpos, $ids, wp_create_nonce( 'bulk-orders' ) ) );
+		$this->assertSame( 'ran', $this->run_bulk( $hpos, $ids, $this->bulk_nonce( $hpos ) ) );
 
 		foreach ( $ids as $i => $id ) {
 			$this->assertSame( 'in-production', wc_get_order( $id )->get_status() );
@@ -188,23 +216,47 @@ class BulkTest extends StatusTestCase {
 	}
 
 	/**
-	 * A customer, and a shop manager without the nonce, change nothing.
+	 * A customer, a shop manager without the nonce and one with a wrong nonce change nothing.
 	 *
 	 * @dataProvider storages
 	 *
 	 * @param bool $hpos True for HPOS.
 	 */
-	public function test_customer_and_missing_nonce_change_nothing( bool $hpos ) {
+	public function test_refused_requests_change_nothing( bool $hpos ) {
 		$this->use_storage( $hpos );
 		$this->store( array( 'wc-in-production' => 'In production' ) );
 		$ids   = $this->create_orders( 2 );
 		$notes = array_map( array( $this, 'note_count' ), $ids );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
-		$this->assertFalse( $this->run_bulk( $hpos, $ids, wp_create_nonce( 'bulk-orders' ) ) );
+		// HPOS's list table returns silently for a user without the capability, so nothing is refused or run.
+		$this->assertSame( $hpos ? 'not-reached' : 'refused', $this->run_bulk( $hpos, $ids, $this->bulk_nonce( $hpos ) ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
-		$this->assertFalse( $this->run_bulk( $hpos, $ids, '' ) );
+		$this->assertSame( 'refused', $this->run_bulk( $hpos, $ids, '' ) );
+		$this->assertSame( 'refused', $this->run_bulk( $hpos, $ids, wp_create_nonce( 'other' ) ) );
+
+		foreach ( $ids as $i => $id ) {
+			$this->assertSame( 'processing', wc_get_order( $id )->get_status() );
+			$this->assertSame( $notes[ $i ], $this->note_count( $id ) );
+		}
+	}
+
+	/**
+	 * A status that is not registered changes nothing, even with a valid nonce.
+	 *
+	 * @dataProvider storages
+	 *
+	 * @param bool $hpos True for HPOS.
+	 */
+	public function test_unregistered_status_changes_nothing( bool $hpos ) {
+		$this->use_storage( $hpos );
+		$this->store( array( 'wc-in-production' => 'In production' ) );
+		$ids   = $this->create_orders( 2 );
+		$notes = array_map( array( $this, 'note_count' ), $ids );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$this->run_bulk( $hpos, $ids, $this->bulk_nonce( $hpos ), 'mark_not-registered' );
 
 		foreach ( $ids as $i => $id ) {
 			$this->assertSame( 'processing', wc_get_order( $id )->get_status() );
@@ -233,7 +285,7 @@ class BulkTest extends StatusTestCase {
 		);
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 
-		$this->run_bulk( $hpos, $ids, wp_create_nonce( 'bulk-orders' ) );
+		$this->run_bulk( $hpos, $ids, $this->bulk_nonce( $hpos ) );
 
 		$this->assertSame( 0, $requests );
 	}
