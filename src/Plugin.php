@@ -37,6 +37,7 @@ final class Plugin {
 			Email\Guard::register();
 			self::register_email();
 			Delete\Mover::register();
+			Cli\Command::register();
 		}
 
 		if ( is_admin() ) {
