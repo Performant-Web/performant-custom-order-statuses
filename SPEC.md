@@ -178,7 +178,7 @@ On top of STANDARDS.md §1.
 | `perfstatus_db_version` | option | current | yes |
 | The order's status | WooCommerce's own order status field | none | **no: the order keeps its status key; we never rewrite it** |
 | Order notes from moves | order notes | none | **no** |
-| One move action per batch (group `perfstatus`) | Action Scheduler | none | yes (cancelled) |
+| One move action per batch (group `perfstatus`) | Action Scheduler | none | yes (cancelled, then its rows and the group removed) |
 | The email's settings | WooCommerce's own email settings option for our email id | off | yes, unless "keep" ticked |
 
 **Hooks and REST.** Statuses reach WooCommerce through its documented filters (`wc_order_statuses`, the post-status registration for classic storage, `woocommerce_email_classes`, the bulk-action filters for both list screens, and `woocommerce_order_status_changed` for the email trigger); the developer confirms the names against the current version (§15, 1). Our filters: `perfstatus_statuses` (read the list), `perfstatus_email_recipient` is **not** offered, so the recipient cannot be changed (Must never 2). No REST routes in v0.1; the screen posts to `admin-post.php` with a nonce.
