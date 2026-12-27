@@ -11,7 +11,7 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [ 'admin_post_perfstatus_delete', 'admin_post_perfstatus_save' ];
+const ADMIN_POST: string[] = [ 'admin_post_perfstatus_delete', 'admin_post_perfstatus_keep', 'admin_post_perfstatus_save' ];
 const SAVE = '/wp-admin/admin-post.php';
 const LABEL = 'Security spec status';
 

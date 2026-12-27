@@ -42,6 +42,7 @@ final class Plugin {
 
 		if ( is_admin() ) {
 			Admin\StatusScreen::register();
+			Admin\ScreenFoot::register();
 			Display\ListColours::register();
 			Bulk\Actions::register();
 		}
