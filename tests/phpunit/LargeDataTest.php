@@ -44,14 +44,14 @@ class LargeDataTest extends StatusTestCase {
 	}
 
 	/**
-	 * Insert orders holding a status with multi-row SQL.
+	 * Insert orders with multi-row SQL, each order's status taken in turn from $statuses.
 	 *
-	 * @param int    $count  How many.
-	 * @param string $status The status.
-	 * @param bool   $hpos   Storage.
+	 * @param int      $count    How many.
+	 * @param string[] $statuses The statuses, spread evenly over the orders.
+	 * @param bool     $hpos     Storage.
 	 * @return int[] The ids, lowest first.
 	 */
-	private function seed( int $count, string $status, bool $hpos ): array {
+	private function seed( int $count, array $statuses, bool $hpos ): array {
 		global $wpdb;
 		$this->clear_orders();
 		$now   = '2026-01-01 00:00:00';
@@ -61,6 +61,7 @@ class LargeDataTest extends StatusTestCase {
 		foreach ( array_chunk( $ids, self::CHUNK ) as $chunk ) {
 			$rows = array();
 			foreach ( $chunk as $id ) {
+				$status = $statuses[ ( $id - $first ) % count( $statuses ) ];
 				$rows[] = $hpos
 					? $wpdb->prepare( '(%d,%s,%s,%s,%s,%s)', $id, $status, 'shop_order', 'USD', $now, $now )
 					: $wpdb->prepare( '(%d,%s,%s,%s,%s,%s,%s,%s,%s)', $id, 1, $now, $now, 'shop_order', $status, 'order-' . $id, '', '' );
@@ -116,15 +117,15 @@ class LargeDataTest extends StatusTestCase {
 		$this->store( array( 'wc-in-production' => 'In production' ) );
 
 		// A first batch absorbs one-off work (class loading, option reads) so the two counts compare like with like.
-		$this->seed( 100, 'wc-in-production', $hpos );
+		$this->seed( 100, array( 'wc-in-production' ), $hpos );
 		$this->measured_batch();
 		as_unschedule_all_actions( Mover::HOOK );
 
-		$this->seed( 100, 'wc-in-production', $hpos );
+		$this->seed( 100, array( 'wc-in-production' ), $hpos );
 		$small = $this->measured_batch();
 		as_unschedule_all_actions( Mover::HOOK );
 
-		$ids = $this->seed( 10000, 'wc-in-production', $hpos );
+		$ids = $this->seed( 10000, array( 'wc-in-production' ), $hpos );
 		$big = $this->measured_batch();
 
 		$this->expectOutputRegex( '/LargeDataTest batch/' );
@@ -147,9 +148,13 @@ class LargeDataTest extends StatusTestCase {
 				'ids'
 			)
 		);
-		// HPOS counts match exactly. Classic varies by up to ~100 queries between runs (lazy post-meta loading), so it gets a margin
-		// far below what loading more orders would add (thousands); the point is that 10,000 orders cost no more than 100.
-		$this->assertEqualsWithDelta( $small[1], $big[1], $hpos ? 0 : 200 );
+		// HPOS counts match exactly. Classic varies between runs by up to ~150 queries (lazy post-meta loading, #64), so it gets
+		// a one-sided margin of 200: 10,000 orders may not cost more than 100 plus that, while loading more orders would add thousands.
+		if ( $hpos ) {
+			$this->assertSame( $small[1], $big[1] );
+		} else {
+			$this->assertLessThanOrEqual( $small[1] + 200, $big[1] );
+		}
 	}
 
 	/**
@@ -210,7 +215,7 @@ class LargeDataTest extends StatusTestCase {
 		Repository::flush_cache();
 		\WC_Post_Types::register_post_status();
 
-		$ids = $this->seed( 50, 'wc-big-1', $hpos );
+		$ids = $this->seed( 50, array( 'wc-big-1', 'wc-big-2', 'wc-big-3', 'wc-big-4', 'wc-big-5' ), $hpos );
 		$this->assertCount( 50, $ids );
 		$full = $this->render_list( $hpos );
 
