@@ -236,6 +236,30 @@ class StatusEmailTest extends StatusTestCase {
 	}
 
 	/**
+	 * The owner unticks Enabled on our email's settings form and saves. WooCommerce's form posts no field for
+	 * an unticked checkbox; the autoloaded option is then read back on the next request, and nothing is sent.
+	 */
+	public function test_saved_disabled_setting_is_honoured_when_saved_from_the_settings_form() {
+		$key = 'woocommerce_perfstatus_customer_status_in-production_settings';
+		$this->store_status( true );
+		$_POST = array(); // WooCommerce reads a present checkbox field as "yes", so an unticked one is left out.
+
+		WC()->mailer()->get_emails()[ self::CLASS_KEY ]->process_admin_options();
+
+		$this->assertSame( 'no', get_option( $key )['enabled'] );
+		$this->assertArrayHasKey( $key, wp_load_alloptions() );
+		wp_cache_delete( $key, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$this->reload_email_list();
+		$order = $this->order();
+
+		$order->update_status( 'in-production' );
+
+		$this->assertSame( array(), $this->ours() );
+	}
+
+	/**
 	 * No billing email: nothing sent, one note saying why.
 	 */
 	public function test_no_billing_email_sends_nothing_and_notes_it() {
