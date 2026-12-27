@@ -1,10 +1,41 @@
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect, type Admin, type RequestUtils } from '@wordpress/e2e-test-utils-playwright';
+import type { Page } from '@playwright/test';
 
 // SPEC §12 F2, F3 list-and-colour: the orders list's main flow. A status with one order in it: the list shows the
 // chip in its colour, its filter link lists that order, and the order's status menu keeps it.
-// Each run makes its own status, named and keyed uniquely, so no earlier run's orders are counted.
+// The name is fixed per worker and repeat, not taken from the clock, so a rerun is the same run. A leftover from a
+// crashed earlier run with the same name is removed first, so the fixed name cannot collide with itself.
+/** This worker's and repeat's status name. test.info() is only callable inside a running test. */
+function statusName(): string {
+	const info = test.info();
+	return `In production ${ info.parallelIndex }-${ info.repeatEachIndex }`;
+}
+
+/** Remove a status with this name and the orders that use it, if an earlier run left one behind. */
+async function removeLeftover( name: string, page: Page, admin: Admin, requestUtils: RequestUtils ): Promise< void > {
+	await admin.visitAdminPage( 'admin.php', 'page=perfstatus' );
+	const row = page.locator( 'tr', { hasText: name } );
+	if ( ( await row.count() ) === 0 ) {
+		return;
+	}
+	const leftoverSlug = ( await row.locator( 'code' ).innerText() ).trim().replace( /^wc-/, '' );
+	const orders = await requestUtils.rest< { id: number }[] >( {
+		method: 'GET',
+		path: '/wc/v3/orders',
+		params: { status: leftoverSlug, per_page: 100 },
+	} );
+	for ( const leftover of orders ) {
+		await requestUtils.rest( { method: 'DELETE', path: `/wc/v3/orders/${ leftover.id }`, params: { force: true } } );
+	}
+	await admin.visitAdminPage( 'admin.php', 'page=perfstatus' );
+	await page.locator( 'tr', { hasText: name } ).getByRole( 'link', { name: 'Delete' } ).click();
+	await page.getByRole( 'button', { name: 'Delete status', exact: true } ).click();
+	await expect( page.locator( 'tr', { hasText: name } ) ).toHaveCount( 0 );
+}
+
 test( 'list chip, filter link and status menu for a custom status', async ( { admin, page, requestUtils } ) => {
-	const name = `In production ${ Date.now() }`;
+	const name = statusName();
+	await removeLeftover( name, page, admin, requestUtils );
 	const row = page.locator( 'tr', { hasText: name } );
 
 	await admin.visitAdminPage( 'admin.php', 'page=perfstatus&action=add' );
