@@ -107,6 +107,28 @@ class UninstallTest extends StatusTestCase {
 	}
 
 	/**
+	 * Nothing of ours is left in Action Scheduler's tables, finished or pending, keep or not (QUALITY §3.1).
+	 */
+	public function test_removes_our_actions_logs_and_group_from_action_scheduler(): void {
+		global $wpdb;
+		$this->seed( true );
+		$pending  = as_enqueue_async_action( Mover::HOOK, array( 'wc-in-production', 'wc-processing' ), Mover::GROUP );
+		$finished = as_enqueue_async_action( Mover::HOOK, array( 'wc-awaiting-parts', 'wc-processing' ), Mover::GROUP );
+		\ActionScheduler::store()->mark_complete( (string) $finished );
+		$other = as_enqueue_async_action( 'other_plugin_hook', array(), 'other-plugin' );
+
+		Uninstall::run();
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The test must see every row.
+		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT slug FROM {$wpdb->prefix}actionscheduler_groups WHERE slug = %s", Mover::GROUP ) ) );
+		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$wpdb->prefix}actionscheduler_actions WHERE hook = %s", Mover::HOOK ) ) );
+		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT log_id FROM {$wpdb->prefix}actionscheduler_logs WHERE action_id IN ( %d, %d )", $pending, $finished ) ) );
+		// phpcs:enable
+		$this->assertSame( 'pending', \ActionScheduler::store()->get_status( (string) $other ) );
+		as_unschedule_all_actions( '', array(), 'other-plugin' );
+	}
+
+	/**
 	 * With "keep": the list and the email settings stay; "keep" and the version go.
 	 */
 	public function test_keep_data_leaves_statuses_and_email_settings(): void {
