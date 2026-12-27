@@ -33,6 +33,7 @@ class StatusEmailTest extends StatusTestCase {
 	public function tear_down(): void {
 		delete_option( 'woocommerce_perfstatus_customer_status_in-production_settings' );
 		delete_option( 'woocommerce_feature_email_improvements_enabled' );
+		delete_option( 'woocommerce_feature_block_email_editor_enabled' );
 		parent::tear_down();
 		$this->reload_email_list();
 	}
@@ -216,6 +217,25 @@ class StatusEmailTest extends StatusTestCase {
 	}
 
 	/**
+	 * The owner's saved "off" is honoured even when WooCommerce stored it without autoload, so the mailer
+	 * does not fall back to the default (on) and send anyway.
+	 */
+	public function test_saved_disabled_setting_is_honoured_when_not_autoloaded() {
+		$key = 'woocommerce_perfstatus_customer_status_in-production_settings';
+		$this->store_status( true );
+		update_option( $key, array( 'enabled' => 'no' ), false );
+		wp_cache_delete( $key, 'options' );
+		wp_cache_delete( 'alloptions', 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+		$this->reload_email_list();
+		$order = $this->order();
+
+		$order->update_status( 'in-production' );
+
+		$this->assertSame( array(), $this->ours() );
+	}
+
+	/**
 	 * No billing email: nothing sent, one note saying why.
 	 */
 	public function test_no_billing_email_sends_nothing_and_notes_it() {
@@ -244,6 +264,25 @@ class StatusEmailTest extends StatusTestCase {
 		$order->update_status( 'processing' );
 		$order->update_status( 'in-production' );
 		$this->assertCount( 2, $this->ours() );
+	}
+
+	/**
+	 * SPEC §15 item 5: with WooCommerce's block-based email editor on, one move sends exactly one email,
+	 * to the billing address only, and our email is still in the mailer's list.
+	 */
+	public function test_block_email_editor_one_email_to_the_customer() {
+		update_option( 'woocommerce_feature_block_email_editor_enabled', 'yes' );
+		$this->assertTrue( \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled( 'block_email_editor' ) );
+		$this->store_status( true );
+		$order = $this->order();
+
+		$order->update_status( 'in-production' );
+
+		$sent = $this->ours();
+		$this->assertCount( 1, $sent );
+		$this->assertCount( 1, $this->sent() );
+		$this->assertSame( array( array( 'buyer@example.com', '' ) ), $sent[0]['to'] );
+		$this->assertArrayHasKey( self::CLASS_KEY, WC()->mailer()->get_emails() );
 	}
 
 	/**
