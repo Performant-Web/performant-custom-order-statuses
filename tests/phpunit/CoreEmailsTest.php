@@ -42,6 +42,7 @@ class CoreEmailsTest extends StatusTestCase {
 	}
 
 	public function tear_down(): void {
+		delete_option( 'woocommerce_feature_block_email_editor_enabled' );
 		parent::tear_down();
 		$this->rebuild_emails();
 	}
@@ -131,6 +132,27 @@ class CoreEmailsTest extends StatusTestCase {
 		$this->assertContains( 'buyer@example.com', array_column( $with['completed'], 0 ) );
 		$this->assertContains( 'buyer@example.com', array_column( $with['on-hold'], 0 ) );
 		$this->assertContains( get_option( 'admin_email' ), array_column( $with['processing'], 0 ) );
+	}
+
+	/**
+	 * SPEC §15 item 5 and §8 F7: with the block-based email editor on, the core emails still send as
+	 * they do without the plugin.
+	 */
+	public function test_core_emails_send_as_without_the_plugin_with_block_email_editor() {
+		update_option( 'woocommerce_feature_block_email_editor_enabled', 'yes' );
+		update_option( 'blogname', 'Test Blog' );
+		$this->rebuild_emails();
+		$with = $this->run_flow();
+
+		$this->remove_ours();
+		$this->rebuild_emails();
+		$without = $this->run_flow();
+		$this->restore_ours();
+
+		$this->assertSame( $without, $with );
+		$this->assertNotEmpty( $with['processing'] );
+		$this->assertNotEmpty( $with['completed'] );
+		$this->assertNotEmpty( $with['on-hold'] );
 	}
 
 	/**

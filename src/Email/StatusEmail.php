@@ -88,6 +88,20 @@ final class StatusEmail extends \WC_Email {
 		}
 		add_filter( 'woocommerce_email_classes', array( self::class, 'add_classes' ) );
 		add_action( 'woocommerce_order_status_changed', array( self::class, 'on_status_changed' ), 10, 4 );
+		add_action( 'added_option', array( self::class, 'autoload_saved_setting' ) );
+		add_action( 'updated_option', array( self::class, 'autoload_saved_setting' ) );
+	}
+
+	/**
+	 * Keep a saved email setting autoloaded, so init_settings() can read it without a query. A write
+	 * without autoload (WP-CLI, another plugin) would otherwise be missed and the owner's "off" ignored.
+	 *
+	 * @param string $option The option name.
+	 */
+	public static function autoload_saved_setting( string $option ): void {
+		if ( str_starts_with( $option, 'woocommerce_' . self::ID_PREFIX ) && str_ends_with( $option, '_settings' ) ) {
+			wp_set_option_autoload( $option, true );
+		}
 	}
 
 	/**
