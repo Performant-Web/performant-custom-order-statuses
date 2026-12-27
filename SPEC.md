@@ -166,6 +166,7 @@ On top of STANDARDS.md §1.
 | 11 | `Admin\StatusScreen` (with `Admin\StatusForm`, the add and edit form, `Admin\DeleteForm`, the delete confirmation, and `Admin\StatusRow`, one row of the list) | The list, add, edit and delete forms | Repository, Validator, Mover |
 | 12 | `Admin\Notices` | On our screen only: warnings (a key clash, a status with no label) | Repository |
 | 13 | `Lifecycle\Uninstall` | Cleans up unless "keep" is ticked | Repository |
+| 14 | `Cli\Command` | `wp performant-statuses list` and `move` | Repository, Mover |
 
 **Data.**
 
@@ -195,6 +196,7 @@ On top of STANDARDS.md §1.
 | `src/Delete/*` | F8 | administrator |
 | `src/Admin/*` | F1, F5, F8, F10 | shop_manager, administrator |
 | `src/Lifecycle/*` | F9 and §14 | administrator |
+| `src/Cli/*` | F8, §14 | administrator |
 
 ## 10. Performance budget
 
