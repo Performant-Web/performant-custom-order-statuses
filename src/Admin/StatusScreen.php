@@ -186,6 +186,7 @@ final class StatusScreen {
 		if ( array() === $statuses ) {
 			echo '<p>' . esc_html__( 'No custom statuses yet. Add one to name a stage your orders go through.', 'performant-order-statuses' ) . '</p>';
 			echo '<p><a href="' . esc_url( $add_url ) . '" class="button button-primary">' . esc_html__( 'Add status', 'performant-order-statuses' ) . '</a></p>';
+			( new ScreenFoot() )->render();
 			return;
 		}
 
@@ -205,6 +206,7 @@ final class StatusScreen {
 			);
 		}
 		echo '</tbody></table>';
+		( new ScreenFoot() )->render( $moves );
 	}
 
 	/**

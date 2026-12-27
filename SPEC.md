@@ -167,6 +167,7 @@ On top of STANDARDS.md §1.
 | 12 | `Admin\Notices` | On our screen only: warnings (a key clash, a status with no label) | Repository |
 | 13 | `Lifecycle\Uninstall` | Cleans up unless "keep" is ticked | Repository |
 | 14 | `Cli\Command` | `wp performant-statuses list` and `move` | Repository, Mover |
+| 15 | `Admin\ScreenFoot` | The foot of the list screen: the Keep data box and the Copy diagnostics block; the same diagnostics in Site Health → Info (CORE C8) | Repository, Mover, Guard, Notices |
 
 **Data.**
 

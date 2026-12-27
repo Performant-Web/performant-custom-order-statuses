@@ -21,6 +21,10 @@ Your orders keep their status keys: the plugin never rewrites an order's status,
 
 Deactivating keeps all the plugin's data. Deleting the plugin removes its settings on each site (the statuses, their email settings and any pending order moves) unless Keep data is ticked on that site, in which case the statuses and their email settings stay for when you install it again.
 
+= How do I get help? =
+
+Paste the Copy diagnostics block from WooCommerce → Order Statuses, or from Tools → Site Health → Info, into the support forum. It holds versions, the number of orders per status and the names of active plugins; no email addresses, names, order numbers or status labels. Nothing is sent from your site.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -32,3 +36,4 @@ Deactivating keeps all the plugin's data. Deleting the plugin removes its settin
 * Deleting a status moves its orders first: in the background, 50 at a time, each to the status the owner picks with a private note; the status is removed only when no order holds it, and an interrupted move continues when started again. WooCommerce → Order Statuses has a Delete link on each row that asks where the orders go. Deleting a status while its orders are being moved starts no second move.
 * Deleting the plugin removes its options and email settings and cancels its pending order moves on each site, unless that site has Keep data ticked; orders keep their status and notes.
 * WP-CLI: `wp performant-statuses list` shows each custom status with its colour, email setting and order count; `wp performant-statuses move <from> <to>` moves every order holding one status to another, 50 at a time, with a note on each, and asks first unless `--yes` is given. The status itself is not deleted.
+* WooCommerce → Order Statuses ends with a Keep data box (keep the statuses and email settings when the plugin is deleted) and a Copy diagnostics block, also shown in Site Health → Info.
