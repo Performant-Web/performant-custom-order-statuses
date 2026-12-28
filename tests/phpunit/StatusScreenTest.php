@@ -10,13 +10,12 @@ namespace Performant\OrderStatuses\Tests;
 use Performant\OrderStatuses\Admin\StatusScreen;
 use Performant\OrderStatuses\Delete\Mover;
 use Performant\OrderStatuses\Status\Repository;
-use WP_UnitTestCase;
 use WPDieException;
 
 /**
  * Posts to the handler as the browser would; the redirect is caught as an exception.
  */
-class StatusScreenTest extends WP_UnitTestCase {
+class StatusScreenTest extends StatusTestCase {
 
 	private const OPTION = 'perfstatus_statuses';
 
@@ -336,14 +335,17 @@ class StatusScreenTest extends WP_UnitTestCase {
 				'key'    => 'wc-in-production',
 			)
 		);
-		$this->assertStringContainsString( '3 orders have the status In production', $html );
+
+		$stored = wc_orders_count( 'in-production' );
+		$this->assertSame( 3, $stored, 'The known state must hold three orders before the page is read.' );
+		$this->assertStringContainsString( $stored . ' orders have the status In production', $html );
 		$this->assertStringContainsString( 'value="wc-processing"', $html );
 		$this->assertStringNotContainsString( '<option value="wc-in-production"', $html );
 
 		$location = $this->post_delete( array( 'key' => 'wc-in-production' ) );
 		$this->assertStringContainsString( 'perfstatus_error=target', $location );
 		$this->assertNotNull( ( new Repository() )->get( 'wc-in-production' ) );
-		$this->assertSame( 3, Mover::count( 'wc-in-production' ) );
+		$this->assertSame( $stored, Mover::count( 'wc-in-production' ) );
 		$again = $this->render(
 			array(
 				'action'           => 'delete',
@@ -352,6 +354,38 @@ class StatusScreenTest extends WP_UnitTestCase {
 			)
 		);
 		$this->assertStringContainsString( 'Choose the status to move the orders to.', $again );
+	}
+
+	/**
+	 * Known state: 7 orders in the status, 2 in processing, 1 in another custom status. The number the delete page
+	 * prints must be WooCommerce's own count and Mover's, on HPOS and classic storage.
+	 *
+	 * @dataProvider storages
+	 * @param bool $hpos True for HPOS.
+	 */
+	public function test_delete_page_count_matches_the_store( bool $hpos ): void {
+		$this->use_storage( $hpos );
+		$this->store(
+			array(
+				'wc-in-production' => 'In production',
+				'wc-other'         => 'Other',
+			)
+		);
+		$this->create_orders_in( 7, 'wc-in-production' );
+		$this->create_orders_in( 2, 'wc-processing' );
+		$this->create_orders_in( 1, 'wc-other' );
+
+		$html  = $this->render(
+			array(
+				'action' => 'delete',
+				'key'    => 'wc-in-production',
+			)
+		);
+		$count = wc_orders_count( 'in-production' );
+
+		$this->assertSame( 7, $count );
+		$this->assertSame( $count, Mover::count( 'wc-in-production' ) );
+		$this->assertStringContainsString( $count . ' orders have the status In production', $html );
 	}
 
 	public function test_delete_with_a_target_enqueues_the_move_and_the_row_shows_it() {
