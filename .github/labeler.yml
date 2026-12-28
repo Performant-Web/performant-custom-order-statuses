@@ -20,6 +20,7 @@ risk:high:
           - "package-lock.json"
           # Data deletion and paid features
           - "uninstall.php"
+          - "src/Lifecycle/**"
           - "src/Pro/**"
 
 # Low only when EVERY changed file is docs or tests.

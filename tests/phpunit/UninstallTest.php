@@ -116,13 +116,17 @@ class UninstallTest extends StatusTestCase {
 		$finished = as_enqueue_async_action( Mover::HOOK, array( 'wc-awaiting-parts', 'wc-processing' ), Mover::GROUP );
 		\ActionScheduler::store()->mark_complete( (string) $finished );
 		$other = as_enqueue_async_action( 'other_plugin_hook', array(), 'other-plugin' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The test must see every row.
+		$other_logs = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}actionscheduler_logs WHERE action_id = %d", $other ) );
+		$this->assertGreaterThan( 0, $other_logs, 'The other plugin\'s action should have a log row to keep.' );
 
 		Uninstall::run();
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The test must see every row.
 		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT slug FROM {$wpdb->prefix}actionscheduler_groups WHERE slug = %s", Mover::GROUP ) ) );
 		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$wpdb->prefix}actionscheduler_actions WHERE hook = %s", Mover::HOOK ) ) );
 		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT log_id FROM {$wpdb->prefix}actionscheduler_logs WHERE action_id IN ( %d, %d )", $pending, $finished ) ) );
+		$this->assertSame( $other_logs, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->prefix}actionscheduler_logs WHERE action_id = %d", $other ) ) );
+		$this->assertSame( array( 'other-plugin' ), $wpdb->get_col( $wpdb->prepare( "SELECT slug FROM {$wpdb->prefix}actionscheduler_groups WHERE slug = %s", 'other-plugin' ) ) );
 		// phpcs:enable
 		$this->assertSame( 'pending', \ActionScheduler::store()->get_status( (string) $other ) );
 		as_unschedule_all_actions( '', array(), 'other-plugin' );
