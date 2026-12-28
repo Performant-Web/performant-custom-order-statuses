@@ -17,10 +17,18 @@ class StatusEmailTest extends StatusTestCase {
 	private const CLASS_KEY = 'PerfStatus_Customer_Status_in-production';
 
 	/**
+	 * The request body as it was before the test, restored in tear_down.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private array $saved_post = array();
+
+	/**
 	 * Hooks registered, a clean mailbox, and WooCommerce's email list as it is with nothing of ours.
 	 */
 	public function set_up(): void {
 		parent::set_up();
+		$this->saved_post = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- copying the superglobal to restore it, not reading form data.
 		StatusEmail::register();
 		update_option( 'blogname', 'Test Blog' );
 		$this->reset_mail();
@@ -31,6 +39,7 @@ class StatusEmailTest extends StatusTestCase {
 	 * Leave WooCommerce's email list without our classes for later tests.
 	 */
 	public function tear_down(): void {
+		$_POST = $this->saved_post;
 		delete_option( 'woocommerce_perfstatus_customer_status_in-production_settings' );
 		delete_option( 'woocommerce_feature_email_improvements_enabled' );
 		delete_option( 'woocommerce_feature_block_email_editor_enabled' );
