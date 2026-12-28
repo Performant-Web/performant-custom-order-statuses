@@ -88,6 +88,8 @@ class UnknownStatusTest extends StatusTestCase {
 	private function views( bool $hpos ): array {
 		if ( $hpos ) {
 			$table = new ListTable();
+			// order_type and wp_post_type are private WooCommerce ListTable internals, set as its screen sets them;
+			// check these names when WooCommerce is upgraded.
 			$this->set_property( $table, 'order_type', 'shop_order' );
 
 			return $table->get_views();
@@ -149,6 +151,35 @@ class UnknownStatusTest extends StatusTestCase {
 		}
 
 		return $errors;
+	}
+
+	/**
+	 * The capture must be able to fail: it reports a notice raised from a file under the plugin, and ignores one
+	 * raised from outside it. Without this, the list test passes even if the capture returns nothing.
+	 */
+	public function test_error_capture_reports_only_notices_from_our_files() {
+		$ours = $this->errors_from_our_files(
+			static function () {
+				include PERFSTATUS_DIR . '/tests/phpunit/fixtures/raise-notice.php';
+			}
+		);
+
+		$outside = wp_tempnam( 'perfstatus-outside' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temp file the test includes and deletes.
+		file_put_contents( $outside, "<?php\ntrigger_error( 'outside notice', E_USER_NOTICE );\n" );
+		try {
+			$elsewhere = $this->errors_from_our_files(
+				static function () use ( $outside ) {
+					include $outside;
+				}
+			);
+		} finally {
+			wp_delete_file( $outside );
+		}
+
+		$this->assertCount( 1, $ours );
+		$this->assertStringContainsString( 'fixture notice', $ours[0] );
+		$this->assertSame( array(), $elsewhere );
 	}
 
 	/**
@@ -225,7 +256,7 @@ class UnknownStatusTest extends StatusTestCase {
 	 */
 	public function test_lists_show_the_order_without_notices_from_our_files( bool $hpos ) {
 		$this->use_storage( $hpos );
-		$this->store( array( self::OURS => 'In production' ) );
+		$this->store( array( self::OURS => 'In production' ), array( self::OURS => '#112233' ) );
 		$this->create_order_in_gone_status( $hpos );
 		$this->create_order( self::OURS );
 		set_current_screen( $hpos ? 'woocommerce_page_wc-orders' : 'edit-shop_order' );
@@ -244,7 +275,9 @@ class UnknownStatusTest extends StatusTestCase {
 		$this->assertArrayHasKey( self::OURS, $views );
 		$this->assertSame( 'In production (1)', trim( wp_strip_all_tags( $views[ self::OURS ] ) ) );
 
+		// Our status's colour rule must be there, so the absence of the gone status's rule means something.
 		$css = implode( "\n", (array) wp_styles()->get_data( self::HANDLE, 'after' ) );
+		$this->assertStringContainsString( '.order-status.status-in-production', $css );
 		$this->assertStringNotContainsString( 'gone-status', $css );
 	}
 
