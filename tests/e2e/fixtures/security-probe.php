@@ -12,7 +12,8 @@
  * - `rest`: the REST routes under `/perfstatus/` or with a callback in our plugin's folder;
  * - `nonce`: with `?nonce_for=<action>`, the current user's nonce for that action, so the spec can
  *   send a valid nonce from a user who lacks the capability;
- * - `statuses`: the raw `perfstatus_statuses` option, or false when absent.
+ * - `statuses`: the raw `perfstatus_statuses` option, or false when absent;
+ * - `keep`: the Keep data option (`perfstatus_keep_data`), '1' or '' when absent.
  *
  * It also answers `e2e_restore_statuses`, which writes `statuses` back (see below).
  *
@@ -113,6 +114,7 @@ add_action(
 				'rest'       => perfstatus_e2e_our_routes(),
 				'nonce'      => '' === $nonce_for ? '' : wp_create_nonce( $nonce_for ),
 				'statuses'   => get_option( 'perfstatus_statuses', false ),
+				'keep'       => get_option( 'perfstatus_keep_data', '' ),
 			)
 		);
 	}

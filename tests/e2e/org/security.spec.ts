@@ -17,7 +17,7 @@ const LABEL = 'Security spec status';
 
 const CONTROL = 'E2E control';
 
-type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string; statuses: unknown };
+type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string; statuses: unknown; keep: string };
 
 test.describe( 'Org pain suite: our entry points', () => {
 	test.beforeAll( async ( { requestUtils } ) => {
@@ -137,6 +137,56 @@ test.describe( 'Org pain suite: our entry points', () => {
 			await expectDeleteRefused( admin, admin, key, 'wrong-nonce', 'wrong nonce' );
 		} finally {
 			await admin.post( SAVE, { form: { action: 'perfstatus_delete', key, to: 'wc-completed', _wpnonce: await ( async () => ( ( await ( await admin.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perfstatus_delete' ) ).json() ) as Probe ).nonce )() }, maxRedirects: 0 } );
+			await Promise.all( [ admin.dispose(), visitor.dispose(), subscriber.dispose() ] );
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ user.id }`, params: { force: true, reassign: 1 } } );
+		}
+	} );
+
+	test( 'perfstatus_keep refuses anonymous users, subscribers and a missing or wrong nonce', async ( { requestUtils, baseURL } ) => {
+		const password = 'Subscriber-pass-1!';
+		const user = await requestUtils.createUser( { username: 'perfstatus_sub3', email: 'perfstatus_sub3@example.com', password, roles: [ 'subscriber' ] } );
+		const admin = await playwrightRequest.newContext( { baseURL, storageState: process.env.STORAGE_STATE_PATH } );
+		const visitor = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		const subscriber = await playwrightRequest.newContext( { baseURL, storageState: { cookies: [], origins: [] } } );
+		let kept = '';
+		try {
+			kept = ( await readProbe( admin, 'perfstatus_keep' ) ).keep;
+			await subscriber.post( '/wp-login.php', { form: { log: 'perfstatus_sub3', pwd: password }, maxRedirects: 0 } );
+			const probe = await readProbe( subscriber, 'perfstatus_keep' );
+			expect( probe.nonce, 'the subscriber has their own nonce' ).not.toBe( '' );
+
+			// The positive control: the administrator's valid request turns the option on and then off. Each
+			// refusal below sends no `keep` field, which would turn it off, so a refusal that reached the
+			// handler would show as a change from on to off.
+			const adminNonce = ( await readProbe( admin, 'perfstatus_keep' ) ).nonce;
+			const off = await admin.post( SAVE, { form: { action: 'perfstatus_keep', _wpnonce: adminNonce }, maxRedirects: 0 } );
+			expect( off.headers().location ?? '', 'the administrator\'s valid request succeeds' ).toContain( 'perfstatus_kept' );
+			expect( ( await readProbe( admin, 'perfstatus_keep' ) ).keep, 'the control turns the option off' ).toBe( '' );
+			const on = await admin.post( SAVE, { form: { action: 'perfstatus_keep', keep: '1', _wpnonce: adminNonce }, maxRedirects: 0 } );
+			expect( on.headers().location ?? '', 'the administrator\'s valid request succeeds' ).toContain( 'perfstatus_kept' );
+			expect( ( await readProbe( admin, 'perfstatus_keep' ) ).keep, 'the control turns the option on' ).toBe( '1' );
+
+			const refused = async ( who: APIRequestContext, nonce: string | null, label: string ) => {
+				const form: Record< string, string > = { action: 'perfstatus_keep' };
+				if ( nonce !== null ) {
+					form._wpnonce = nonce;
+				}
+				const response = await who.post( SAVE, { form, maxRedirects: 0 } );
+				expect( response.headers().location ?? '', `${ label }: no success redirect` ).not.toContain( 'perfstatus_kept' );
+				expect( ( await readProbe( admin, 'perfstatus_keep' ) ).keep, `${ label }: the option is still on` ).toBe( '1' );
+			};
+			await refused( visitor, null, 'keep anonymous' );
+			await refused( subscriber, probe.nonce, 'keep subscriber' );
+			await refused( admin, null, 'keep no nonce' );
+			await refused( admin, 'wrong-nonce', 'keep wrong nonce' );
+		} finally {
+			// Put the option back as it was before the test.
+			const nonce = ( await readProbe( admin, 'perfstatus_keep' ) ).nonce;
+			const form: Record< string, string > = { action: 'perfstatus_keep', _wpnonce: nonce };
+			if ( kept === '1' ) {
+				form.keep = '1';
+			}
+			await admin.post( SAVE, { form, maxRedirects: 0 } );
 			await Promise.all( [ admin.dispose(), visitor.dispose(), subscriber.dispose() ] );
 			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ user.id }`, params: { force: true, reassign: 1 } } );
 		}
