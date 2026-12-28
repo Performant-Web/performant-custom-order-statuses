@@ -60,14 +60,16 @@ abstract class StatusTestCase extends WP_UnitTestCase {
 	 * Store statuses, key => label, and register post statuses again as the next request's init would.
 	 *
 	 * @param array<string, string> $statuses The statuses.
+	 * @param array<string, string> $colours  Optional key => hex colour, for the statuses that have one.
 	 */
-	protected function store( array $statuses ): void {
+	protected function store( array $statuses, array $colours = array() ): void {
 		$list              = array();
 		$this->stored_keys = array_unique( array_merge( $this->stored_keys, array_keys( $statuses ) ) );
 		foreach ( $statuses as $key => $label ) {
 			$list[] = array(
-				'key'   => $key,
-				'label' => $label,
+				'key'    => $key,
+				'label'  => $label,
+				'colour' => $colours[ $key ] ?? '',
 			);
 		}
 		update_option( 'perfstatus_statuses', $list, true );
