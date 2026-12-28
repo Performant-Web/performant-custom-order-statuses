@@ -23,9 +23,8 @@ class StatusFiltersTest extends StatusTestCase {
 	 */
 	private function views( bool $hpos ): array {
 		if ( $hpos ) {
-			$table    = new ListTable();
-			$property = new \ReflectionProperty( $table, 'order_type' );
-			$property->setValue( $table, 'shop_order' );
+			$table = new ListTable();
+			$this->set_property( $table, 'order_type', 'shop_order' );
 
 			return $table->get_views();
 		}
@@ -66,9 +65,8 @@ class StatusFiltersTest extends StatusTestCase {
 
 		try {
 			if ( $hpos ) {
-				$table    = new ListTable();
-				$property = new \ReflectionProperty( $table, 'order_type' );
-				$property->setValue( $table, 'shop_order' );
+				$table = new ListTable();
+				$this->set_property( $table, 'order_type', 'shop_order' );
 				$table->prepare_items();
 				$ids = array_map(
 					static fn( $order ) => $order->get_id(),

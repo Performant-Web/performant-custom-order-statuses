@@ -113,7 +113,9 @@ class NoWooCommerceTest extends WP_UnitTestCase {
 	 */
 	private function boot_again(): void {
 		$booted = new \ReflectionProperty( Plugin::class, 'booted' );
-		$booted->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$booted->setAccessible( true ); // Needed on PHP 8.0; deprecated on 8.5.
+		}
 		$booted->setValue( null, false );
 
 		$this->capture_errors();
