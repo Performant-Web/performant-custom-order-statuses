@@ -78,6 +78,25 @@ abstract class StatusTestCase extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Create orders in a status, lowest id first.
+	 *
+	 * @param int    $count  How many.
+	 * @param string $status The status key, with its wc- prefix.
+	 * @return int[]
+	 */
+	protected function create_orders_in( int $count, string $status ): array {
+		$ids = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			$order = wc_create_order();
+			$order->set_status( $status );
+			$order->save();
+			$ids[] = $order->get_id();
+		}
+
+		return $ids;
+	}
+
+	/**
 	 * Use HPOS (no sync) or classic storage for the rest of the test.
 	 *
 	 * @param bool $hpos True for HPOS.
