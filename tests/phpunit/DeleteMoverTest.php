@@ -286,4 +286,50 @@ class DeleteMoverTest extends StatusTestCase {
 		$this->assertSame( 0, $requests );
 		$this->assertNull( ( new Repository() )->get( 'wc-in-production' ) );
 	}
+
+	/**
+	 * With the plugin inactive its batch callback is not registered. Action Scheduler marks the queued
+	 * action failed: no order moves, the status stays, no next batch is queued, and the move shows as failed.
+	 *
+	 * @dataProvider storages
+	 *
+	 * @param bool $hpos True for HPOS.
+	 */
+	public function test_batch_while_deactivated_fails_without_moving( bool $hpos ) {
+		$this->use_storage( $hpos );
+		$this->store( array( 'wc-in-production' => 'In production' ) );
+		$ids = $this->create_orders( 120, 'wc-in-production' );
+		Mover::start( 'wc-in-production', 'wc-completed' );
+
+		remove_action( Mover::HOOK, array( Mover::class, 'run_batch' ), 10 );
+		try {
+			$this->run_one();
+		} finally {
+			Mover::register();
+		}
+
+		$this->assertSame( array(), $this->pending() );
+		$this->assertCount(
+			1,
+			as_get_scheduled_actions(
+				array(
+					'hook'     => Mover::HOOK,
+					'group'    => Mover::GROUP,
+					'status'   => \ActionScheduler_Store::STATUS_FAILED,
+					'per_page' => -1,
+				),
+				'ids'
+			)
+		);
+		$this->assertSame( array_fill( 0, 120, 'in-production' ), $this->statuses( $ids ) );
+		$this->assertSame( 120, Mover::count( 'wc-in-production' ) );
+		$this->assertNotNull( ( new Repository() )->get( 'wc-in-production' ) );
+		$this->assertSame(
+			array(
+				'state' => 'failed',
+				'to'    => 'wc-completed',
+			),
+			Mover::state( 'wc-in-production' )
+		);
+	}
 }

@@ -62,7 +62,7 @@ Each message is shown verbatim, with what to do:
 
 = How do I get help? =
 
-Paste the Copy diagnostics block from WooCommerce → Order Statuses, or from Tools → Site Health → Info, into the support forum. It holds the plugin, WordPress, WooCommerce, PHP and database versions, the web server, the order storage (HPOS or classic), whether WooCommerce's own emails are all there, the names and versions of active plugins, and for each custom status its key, whether its email is on and how many orders it has. It holds no email addresses, customer names, order numbers or status labels. Nothing is sent from your site.
+Paste the Copy diagnostics block from WooCommerce → Order Statuses, or from Tools → Site Health → Info, into the support forum. It holds the plugin, WordPress, WooCommerce, PHP and database versions, the web server, the order storage (HPOS or classic), whether order sync is on, the number of custom statuses, and for each custom status its key, whether its email is on and how many orders it has. It also holds the plugin's own settings and state: whether Keep data is on, its database version, how many order moves are pending or failed, and any key problems. It holds the site's address (scheme and host only), whether WooCommerce's own emails are all there, the active theme's name and version, and the names and versions of active plugins. It holds no email addresses, customer names, order numbers or status labels. Nothing is sent from your site.
 
 == Changelog ==
 
