@@ -7,7 +7,7 @@
 | Slug | `performant-order-statuses` (free on WordPress.org: the plugin page redirected to search on 2026-12-25; recheck before submission). The display name keeps "for WooCommerce" at the end; the repository is `performant-custom-order-statuses` |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-26 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-order-statuses.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -181,7 +181,7 @@ On top of STANDARDS.md §1.
 | One move action per batch (group `perfstatus`) | Action Scheduler | none | yes (cancelled, then its rows and the group removed) |
 | The email's settings | WooCommerce's own email settings option for our email id | off | yes, unless "keep" ticked |
 
-**Hooks and REST.** Statuses reach WooCommerce through its documented filters (`wc_order_statuses`, the post-status registration for classic storage, `woocommerce_email_classes`, the bulk-action filters for both list screens, and `woocommerce_order_status_changed` for the email trigger); the developer confirms the names against the current version (§15, 1). Our filters: `perfstatus_statuses` (read the list), `perfstatus_email_recipient` is **not** offered, so the recipient cannot be changed (Must never 2). No REST routes in v0.1; the screen posts to `admin-post.php` with a nonce.
+**Hooks and REST.** Statuses reach WooCommerce through its documented filters (`wc_order_statuses`, the post-status registration for classic storage, `woocommerce_email_classes`, the bulk-action filters for both list screens, and `woocommerce_order_status_changed` for the email trigger); the developer confirms the names against the current version (§15, 1). Our filter: `perfstatus_statuses` (read the list); our action: `perfstatus_loaded` (fires once the plugin has booted). `perfstatus_email_recipient` is **not** offered, so the recipient cannot be changed (Must never 2). No REST routes in v0.1; the screen posts to `admin-post.php` with a nonce.
 
 **Admin UI.** One submenu, WooCommerce → Order Statuses. Native WordPress components. Assets load only on that screen and on the orders list (a few lines of CSS for chips).
 
@@ -251,7 +251,7 @@ Edge cases: a label that is only spaces or only symbols (the key is made from a 
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-Install creates the options (empty list) and nothing else. Upgrade runs by `perfstatus_db_version`; no released version exists. **Deactivate** keeps all data; orders that hold a custom status keep it, and WooCommerce then shows the raw key where it does not know the status, so the readme says to move orders first or leave the plugin active. **Uninstall** removes the options, the email's settings and the scheduled actions unless "keep" is ticked; it never rewrites an order's status (§9, data). The readme says that after uninstall orders still hold the old status keys, and how to move them (a WP-CLI command and the plugin's delete flow before uninstall).
+Install creates the options (empty list) and nothing else. Upgrade runs by `perfstatus_db_version`; no released version exists. **Deactivate** keeps all data; orders that hold a custom status keep it, and WooCommerce then shows the raw key where it does not know the status, so the readme says to move orders first or leave the plugin active. **Uninstall** removes the options and the email's settings unless "keep" is ticked; it always cancels pending moves and removes the plugin's scheduled actions from Action Scheduler, keep or not; it never rewrites an order's status (§9, data). The readme says that after uninstall orders still hold the old status keys, and how to move them (a WP-CLI command and the plugin's delete flow before uninstall).
 
 ## 15. Open questions
 
