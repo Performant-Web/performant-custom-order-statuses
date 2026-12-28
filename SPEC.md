@@ -65,7 +65,7 @@ Paid extensions were not read: no feature, price or count is claimed for them (�
 | Delete a status | v0.1 (orders are moved first) | F8 |
 | Per-status switches (paid, stock, reports) | later | §7 |
 | Move orders to a status after N days | later | §7 |
-| Status icon (the colour is the row above) | decide | — |
+| Status icon (the colour is the row above) | later (decided 2026-12-28: none in v0.1; the colour chip is the cue; first users' feedback decides if it returns as a free feature) | §7 |
 | Default order status when a payment method pays (default and third-party gateways) | not doing | §6 7 |
 | Email to the store administrator when a status is set | not doing | §6 2 |
 
@@ -105,7 +105,7 @@ On top of STANDARDS.md §1.
 | Moving orders to another status before a delete | yes |
 | A custom status counts as unpaid, no stock change, no reports effect | yes (fixed) |
 
-**Not doing (v1), and why:** per-status switches for paid, stock and reports (a wrong default changes money and reports; later); changing or hiding WooCommerce's own statuses; moving orders by rule after N days; any email to the owner or a third party; importing statuses from another plugin; custom statuses on anything but orders.
+**Not doing (v1), and why:** per-status switches for paid, stock and reports (a wrong default changes money and reports; later); changing or hiding WooCommerce's own statuses; moving orders by rule after N days; a status icon (later); any email to the owner or a third party; importing statuses from another plugin; custom statuses on anything but orders.
 
 ## 8. User flows and acceptance criteria
 
