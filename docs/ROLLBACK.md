@@ -15,7 +15,7 @@ Deactivating stops the plugin and keeps all of its data. While it is inactive:
 - Custom statuses are not registered with WooCommerce. Orders that hold one show the raw key (for example `wc-in-production`).
 - The status chips, filter links, colours, bulk actions, the Order Statuses screen and the `wp performant-statuses` command are not there.
 - No customer status emails are sent.
-- A delete that was moving orders does not finish. A batch that runs while the plugin is inactive may be marked done without moving the rest of the orders. After you reactivate, run `wp performant-statuses list` and check the order counts before you delete again.
+- A delete that was moving orders does not finish. A batch that runs while the plugin is inactive is marked failed and moves no orders; no further batch is queued. Orders moved before you deactivated stay moved, and the status and the rest of its orders stay as they were. This is tested by `DeleteMoverTest::test_batch_while_deactivated_fails_without_moving`. After you reactivate, the list shows the move as failed: run `wp performant-statuses list`, check the order counts, and start the delete again if you still want the status gone.
 
 ## What deleting the plugin removes
 
@@ -49,5 +49,4 @@ If you skip this, orders keep the raw key and WooCommerce shows it in place of t
 
 ## Not checked here
 
-- The deactivation rule for a move in progress (above) was read from the code and is not yet covered by a test.
 - Downgrading from a later version: no later version exists yet.
