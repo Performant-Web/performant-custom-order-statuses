@@ -88,7 +88,7 @@ class UnknownStatusTest extends StatusTestCase {
 	private function views( bool $hpos ): array {
 		if ( $hpos ) {
 			$table = new ListTable();
-			( new \ReflectionProperty( $table, 'order_type' ) )->setValue( $table, 'shop_order' );
+			$this->set_property( $table, 'order_type', 'shop_order' );
 
 			return $table->get_views();
 		}
@@ -113,7 +113,7 @@ class UnknownStatusTest extends StatusTestCase {
 	private function prepare_list( bool $hpos ): void {
 		if ( $hpos ) {
 			$table = new ListTable();
-			( new \ReflectionProperty( $table, 'order_type' ) )->setValue( $table, 'shop_order' );
+			$this->set_property( $table, 'order_type', 'shop_order' );
 			$table->prepare_items();
 			return;
 		}
@@ -187,8 +187,8 @@ class UnknownStatusTest extends StatusTestCase {
 		try {
 			if ( $hpos ) {
 				$table = new ListTable();
-				( new \ReflectionProperty( $table, 'order_type' ) )->setValue( $table, 'shop_order' );
-				( new \ReflectionProperty( $table, 'wp_post_type' ) )->setValue( $table, get_post_type_object( 'shop_order' ) );
+				$this->set_property( $table, 'order_type', 'shop_order' );
+				$this->set_property( $table, 'wp_post_type', get_post_type_object( 'shop_order' ) );
 				$table->handle_bulk_actions();
 			} else {
 				// Classic returns the redirect URL rather than redirecting, so a normal return is the 'ran' outcome.

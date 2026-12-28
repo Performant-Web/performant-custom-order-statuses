@@ -85,4 +85,19 @@ abstract class StatusTestCase extends WP_UnitTestCase {
 		wc_get_container()->get( FeaturesController::class )->change_feature_enable( 'custom_order_tables', $hpos );
 		$this->assertSame( $hpos, wc_get_container()->get( CustomOrdersTableController::class )->custom_orders_table_usage_is_enabled() );
 	}
+
+	/**
+	 * Set a non-public property. PHP 8.0 (our floor) needs setAccessible(); 8.1+ does not and 8.5 deprecates it.
+	 *
+	 * @param object $target The object.
+	 * @param string $name   The property.
+	 * @param mixed  $value  The value.
+	 */
+	protected function set_property( object $target, string $name, $value ): void {
+		$property = new \ReflectionProperty( $target, $name );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$property->setAccessible( true );
+		}
+		$property->setValue( $target, $value );
+	}
 }

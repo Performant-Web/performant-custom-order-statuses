@@ -95,7 +95,10 @@ class CoreEmailsTest extends StatusTestCase {
 			$order = wc_get_order( $order->get_id() );
 			$order->update_status( $status );
 			// WooCommerce may queue its emails until shutdown; send them now.
-			wc_get_container()->get( \Automattic\WooCommerce\Internal\Email\DeferredEmailQueue::class )->dispatch();
+			$queue = '\\Automattic\\WooCommerce\\Internal\\Email\\DeferredEmailQueue';
+			if ( class_exists( $queue ) ) { // WooCommerce 11.2 added it; the oldest-supported leg runs 10.7.1.
+				wc_get_container()->get( $queue )->dispatch();
+			}
 			$sent = array_map(
 				static fn( $m ) => array( implode( ',', array_column( $m['to'], 0 ) ), preg_replace( '/#\d+/', '#N', (string) $m['subject'] ) ),
 				tests_retrieve_phpmailer_instance()->mock_sent
