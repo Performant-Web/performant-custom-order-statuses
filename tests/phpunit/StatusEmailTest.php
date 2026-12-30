@@ -380,6 +380,108 @@ class StatusEmailTest extends StatusTestCase {
 	}
 
 	/**
+	 * The email's settings for this status, with the email type set to plain text or the default (HTML).
+	 *
+	 * @param string $email_type The WooCommerce email type.
+	 */
+	private function use_email_type( string $email_type ): void {
+		update_option(
+			'woocommerce_perfstatus_customer_status_in-production_settings',
+			array(
+				'enabled'    => 'yes',
+				'email_type' => $email_type,
+			)
+		);
+	}
+
+	/**
+	 * Attach WooCommerce's order details hook to its mailer. WP_UnitTestCase restores the hooks after each
+	 * test, so the mailer instance kept for the rest of the run has lost the hook it added when it was built.
+	 */
+	private function hook_order_details(): void {
+		$mailer = WC()->mailer();
+		if ( false === has_action( 'woocommerce_email_order_details', array( $mailer, 'order_details' ) ) ) {
+			add_action( 'woocommerce_email_order_details', array( $mailer, 'order_details' ), 10, 4 );
+		}
+	}
+
+	/**
+	 * Give the order a product line, so WooCommerce's order details table prints.
+	 *
+	 * @param \WC_Order $order The order.
+	 */
+	private function add_item( \WC_Order $order ): void {
+		$item = new \WC_Order_Item_Product();
+		$item->set_name( 'Test product' );
+		$item->set_quantity( 1 );
+		$item->set_subtotal( 10 );
+		$item->set_total( 10 );
+		$order->add_item( $item );
+		$order->save();
+	}
+
+	/**
+	 * The HTML body: the greeting, the order number sentence with the label, and the order details.
+	 */
+	public function test_html_body_has_greeting_status_sentence_and_order_details() {
+		$this->use_email_type( 'html' );
+		$this->store_status( true );
+		$order = $this->order();
+		$this->add_item( $order );
+		$this->hook_order_details();
+
+		$order->update_status( 'in-production' );
+
+		$sent = $this->ours();
+		$this->assertCount( 1, $sent );
+		$body = $sent[0]['body'];
+				$this->assertStringContainsString( 'Hi Ada,', $body );
+		$this->assertStringContainsString( 'Your order #' . $order->get_order_number() . ' is now In production.', $body );
+		$this->assertStringContainsString( 'Order #' . $order->get_order_number(), $body );
+	}
+
+	/**
+	 * The plain-text body: the same two sentences and the order details, with no HTML tags.
+	 */
+	public function test_plain_text_body_has_the_same_sentences_and_no_tags() {
+		$this->use_email_type( 'plain' );
+		$this->store_status( true );
+		$order = $this->order();
+		$this->add_item( $order );
+		$this->hook_order_details();
+
+		$order->update_status( 'in-production' );
+
+		$sent = $this->ours();
+		$this->assertCount( 1, $sent );
+		$body = $sent[0]['body'];
+		$this->assertStringContainsString( 'Hi Ada,', $body );
+		$this->assertStringContainsString( 'Your order #' . $order->get_order_number() . ' is now In production.', $body );
+		// The plain-text heading is upper-cased by WooCommerce: "[ORDER #n] (DATE)".
+		$this->assertStringContainsString( '[ORDER #' . $order->get_order_number() . ']', $body );
+		$this->assertDoesNotMatchRegularExpression( '/<[^>]+>/', $body );
+	}
+
+	/**
+	 * An empty billing first name still sends one email to the billing address, and the greeting reads "Hi ,"
+	 * as the template prints it today.
+	 */
+	public function test_empty_first_name_still_sends_one_email() {
+		$this->use_email_type( 'html' );
+		$this->store_status( true );
+		$order = $this->order();
+		$order->set_billing_first_name( '' );
+		$order->save();
+
+		$order->update_status( 'in-production' );
+
+		$sent = $this->ours();
+		$this->assertCount( 1, $sent );
+		$this->assertSame( array( array( 'buyer@example.com', '' ) ), $sent[0]['to'] );
+		$this->assertStringContainsString( 'Hi ,', $sent[0]['body'] );
+	}
+
+	/**
 	 * A label with markup is escaped in the HTML.
 	 */
 	public function test_label_is_escaped_in_the_html() {
