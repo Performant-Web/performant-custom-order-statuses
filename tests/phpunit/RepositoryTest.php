@@ -81,6 +81,40 @@ class RepositoryTest extends WP_UnitTestCase {
 		$this->assertNull( $repo->get( 'wc-other' ) );
 	}
 
+	public function test_an_entry_stored_before_the_switches_reads_them_off() {
+		$stored = array(
+			array(
+				'key'    => 'wc-old',
+				'label'  => 'Old',
+				'colour' => '#ff8800',
+			),
+		);
+		update_option( self::OPTION, $stored, true );
+		Repository::flush_cache();
+		$entry = ( new Repository() )->get( 'wc-old' );
+
+		$this->assertFalse( $entry['paid'] );
+		$this->assertFalse( $entry['stock'] );
+		$this->assertSame( '', $entry['reports'] );
+	}
+
+	public function test_update_stores_the_switches_and_keeps_the_key() {
+		$repo = new Repository();
+		$repo->add( $this->status( 'wc-packed' ) );
+		$fields = array(
+			'paid'    => true,
+			'stock'   => true,
+			'reports' => 'excluded',
+		);
+		$repo->update( 'wc-packed', $fields );
+		$entry = $repo->get( 'wc-packed' );
+
+		$this->assertTrue( $entry['paid'] );
+		$this->assertTrue( $entry['stock'] );
+		$this->assertSame( 'excluded', $entry['reports'] );
+		$this->assertSame( 'wc-packed', $entry['key'] );
+	}
+
 	public function test_delete_removes_only_that_entry() {
 		$repo = new Repository();
 		$repo->add( $this->status( 'wc-packed' ) );

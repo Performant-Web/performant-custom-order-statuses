@@ -43,6 +43,9 @@ class ValidatorTest extends WP_UnitTestCase {
 				'email'   => false,
 				'subject' => '',
 				'heading' => '',
+				'paid'    => false,
+				'stock'   => false,
+				'reports' => '',
 			),
 			$result['values']
 		);
@@ -96,6 +99,25 @@ class ValidatorTest extends WP_UnitTestCase {
 		$this->assertTrue( Validator::check( $this->valid( array( 'email' => '1' ) ) )['values']['email'] );
 		$this->assertFalse( Validator::check( $this->valid() )['values']['email'] );
 		$this->assertFalse( Validator::check( $this->valid( array( 'email' => '0' ) ) )['values']['email'] );
+	}
+
+	public function test_paid_and_stock_are_true_only_for_the_checked_value() {
+		foreach ( array( 'paid', 'stock' ) as $field ) {
+			$this->assertTrue( Validator::check( $this->valid( array( $field => '1' ) ) )['values'][ $field ] );
+			$this->assertFalse( Validator::check( $this->valid() )['values'][ $field ] );
+			$this->assertFalse( Validator::check( $this->valid( array( $field => 'yes' ) ) )['values'][ $field ] );
+		}
+	}
+
+	public function test_reports_keeps_the_two_choices_and_stores_empty_for_anything_else() {
+		foreach ( array( 'excluded', 'actionable' ) as $choice ) {
+			$this->assertSame( $choice, Validator::check( $this->valid( array( 'reports' => $choice ) ) )['values']['reports'] );
+		}
+		foreach ( array( 'yes', '<b>', array( 'excluded' ), '' ) as $bad ) {
+			$result = Validator::check( $this->valid( array( 'reports' => $bad ) ) );
+			$this->assertSame( array(), $result['errors'] );
+			$this->assertSame( '', $result['values']['reports'] );
+		}
 	}
 
 	public function test_a_subject_with_markup_is_refused_and_a_long_heading_is_refused() {

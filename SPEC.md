@@ -178,12 +178,15 @@ Each switch gets its own issue and tests. Pro is not the default for these; a sw
 | 13 | `Lifecycle\Uninstall` | Cleans up unless "keep" is ticked | Repository |
 | 14 | `Cli\Command` | `wp performant-statuses list` and `move` | Repository, Mover |
 | 15 | `Admin\ScreenFoot` | The foot of the list screen: the Keep data box and the Copy diagnostics block; the same diagnostics in Site Health → Info (CORE C8) | Repository, Mover, Guard, Notices |
+| 16 | `Effects\Paid` | v0.3: counts orders in a status as paid when its `paid` switch is on (off by default) | Repository |
+| 17 | `Effects\Stock` | v0.3: reduces and restores stock as orders move into and out of a status with its `stock` switch on (off by default) | Repository |
+| 18 | `Effects\Reports` | v0.3: leaves a status out of Analytics, or shows it as needing action, per its `reports` choice (off by default) | Repository |
 
 **Data.**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
-| `perfstatus_statuses` (list of key, label, colour, email on/off, email subject and heading) | one option, autoloaded (a short list, read wherever order statuses are listed, so reading it costs no query; created empty on activation) | empty | yes, unless "keep" ticked |
+| `perfstatus_statuses` (list of key, label, colour, email on/off, email subject and heading; from v0.3 also `paid` bool, `stock` bool, `reports` `''`, `'excluded'` or `'actionable'`, all off when missing) | one option, autoloaded (a short list, read wherever order statuses are listed, so reading it costs no query; created empty on activation) | empty | yes, unless "keep" ticked |
 | `perfstatus_keep_data` | option | off | yes |
 | `perfstatus_db_version` | option | current | yes |
 | The order's status | WooCommerce's own order status field | none | **no: the order keeps its status key; we never rewrite it** |
@@ -208,6 +211,7 @@ Each switch gets its own issue and tests. Pro is not the default for these; a sw
 | `src/Admin/*` | F1, F5, F8, F10 | shop_manager, administrator |
 | `src/Lifecycle/*` | F9 and §14 | administrator |
 | `src/Cli/*` | F8, §14 | administrator |
+| `src/Effects/*` | F9 | shop_manager, administrator |
 
 ## 10. Performance budget
 
