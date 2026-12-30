@@ -129,7 +129,7 @@ On top of STANDARDS.md §1.
    - [x] Given the box is off, when an order moves to the status, then no email is sent.
    - [x] Given the box is on, when an order moves to the status, then exactly one email is sent to that order's billing email and to no one else, through WooCommerce's mailer, so an email log plugin sees it.
    - [x] Given an order with no billing email, when it moves to the status, then no email is sent and a note on the order says so.
-   - [ ] Given the email is on, when it is also listed in WooCommerce → Settings → Emails, then it appears as one email of our own that WooCommerce's own settings can enable, disable and preview.
+   - [x] Given the email is on, when it is also listed in WooCommerce → Settings → Emails, then it appears as one email of our own that WooCommerce's own settings can enable, disable and preview.
 6. **F6. One email only:** a move triggers our email once.
    - [x] Given an order moves to a status twice in one request or a retry, when the email runs, then one email is sent per actual change.
 7. **F7. WooCommerce's own emails still send (the test for P1):** with the plugin active and at least two custom statuses, one with its email on.
@@ -259,7 +259,7 @@ Install creates the options (empty list) and nothing else. Upgrade runs by `perf
 2. Paid extensions' features: not reached ; the maintainers read their pages before the first release. Nothing in v0.1 depends on it.
 3. Resolved 2026-12-26: the closest free plugin's page and plugin information (`bp-custom-order-status-for-woocommerce`, sources in §16) were read and the parity table in §4 was confirmed against them.
 4. Search volumes for §5: measured after release.
-5. How WooCommerce's block-based emails and the email preview show our email: **Answered:** one email goes to the customer with the block email editor on (`StatusEmailTest::test_block_email_editor_one_email_to_the_customer`) and core emails are unchanged (`CoreEmailsTest::test_core_emails_send_as_without_the_plugin_with_block_email_editor`). The email preview is not covered by a test; filed as #111.
+5. How WooCommerce's block-based emails and the email preview show our email: **Answered:** one email goes to the customer with the block email editor on (`StatusEmailTest::test_block_email_editor_one_email_to_the_customer`) and core emails are unchanged (`CoreEmailsTest::test_core_emails_send_as_without_the_plugin_with_block_email_editor`). The email preview is covered by `EmailPreviewTest` (#111): listed once for an enabled status, its settings section, and WooCommerce's preview with the block email editor off and on. The block editor's body was empty for our email; it now has its own template (`templates/emails/block/customer-status.php`).
 6. Whether a status key that is also stored by another plugin's integrations needs a warning on delete: **Answered (planner, 2026-12-29):** no extra warning; the plugin cannot know which other plugins store a status key without guessing, the delete form already makes the owner choose where the orders go before anything is deleted (F8, Must never 5), and the existing clash notice (`Admin\Notices`) covers a key another plugin registers.
 
 ## 16. Sources

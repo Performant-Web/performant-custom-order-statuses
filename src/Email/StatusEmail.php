@@ -20,6 +20,7 @@ final class StatusEmail extends \WC_Email {
 	private const ID_PREFIX    = 'perfstatus_customer_status_';
 	private const CLASS_PREFIX = 'PerfStatus_Customer_Status_';
 	private const KEY_PREFIX   = 'wc-';
+	private const BLOCK_BODY   = 'emails/block/customer-status.php';
 
 	/**
 	 * The status each order was emailed for in this request, order_id => slug (F6: one per actual change).
@@ -231,6 +232,14 @@ final class StatusEmail extends \WC_Email {
 	 */
 	public function get_content_html() {
 		return wc_get_template_html( $this->template_html, $this->template_args( false ), '', $this->template_base );
+	}
+
+	/**
+	 * The body the block email editor and its preview show. WooCommerce would look for it in its own
+	 * templates, so it is loaded here from ours, as the sent HTML body is.
+	 */
+	public function get_block_editor_email_template_content(): string {
+		return wc_get_template_html( self::BLOCK_BODY, array( 'email' => $this ), '', $this->template_base );
 	}
 
 	/**
