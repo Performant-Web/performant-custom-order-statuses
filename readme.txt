@@ -1,4 +1,5 @@
 === Performant Custom Order Statuses for WooCommerce ===
+Contributors: performantweb
 Tags: woocommerce, order status, custom order status, orders, email
 Requires at least: 6.8
 Tested up to: 7.2
