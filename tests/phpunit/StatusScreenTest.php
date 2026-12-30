@@ -112,6 +112,36 @@ class StatusScreenTest extends StatusTestCase {
 		$this->assertStringContainsString( '<code>wc-in-production</code>', $this->render() );
 	}
 
+	public function test_the_three_switches_are_stored() {
+		$extra = array(
+			'paid'    => '1',
+			'stock'   => '1',
+			'reports' => 'actionable',
+		);
+		$this->post( $this->fields( 'Packed', $extra ) );
+		$status = ( new Repository() )->get( 'wc-packed' );
+
+		$this->assertTrue( $status['paid'] );
+		$this->assertTrue( $status['stock'] );
+		$this->assertSame( 'actionable', $status['reports'] );
+	}
+
+	public function test_a_refused_save_shows_the_entered_switches() {
+		$extra    = array(
+			'colour'  => 'red',
+			'paid'    => '1',
+			'stock'   => '1',
+			'reports' => 'excluded',
+		);
+		$location = $this->post( $this->fields( 'Packed', $extra ) );
+		parse_str( (string) wp_parse_url( $location, PHP_URL_QUERY ), $query );
+		$html = $this->render( $query + array( 'action' => 'add' ) );
+
+		$this->assertMatchesRegularExpression( '/name="paid" value="1" checked/', $html );
+		$this->assertMatchesRegularExpression( '/name="stock" value="1" checked/', $html );
+		$this->assertMatchesRegularExpression( '/<option value="excluded" selected/', $html );
+	}
+
 	public function test_edit_keeps_the_key() {
 		$this->add_status();
 		$fields = $this->fields(

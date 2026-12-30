@@ -35,6 +35,9 @@ final class Repository {
 		'email'   => false,
 		'subject' => '',
 		'heading' => '',
+		'paid'    => false,
+		'stock'   => false,
+		'reports' => '',
 	);
 
 	/**

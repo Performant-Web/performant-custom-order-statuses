@@ -56,9 +56,40 @@ final class StatusForm {
 		);
 		$this->row( 'subject', __( 'Email subject', 'performant-order-statuses' ), $this->text( 'subject', $values['subject'], false, self::email_default( 'subject' ) ), $errors['subject'] ?? '' );
 		$this->row( 'heading', __( 'Email heading', 'performant-order-statuses' ), $this->text( 'heading', $values['heading'], false, self::email_default( 'heading' ) ), $errors['heading'] ?? '' );
+		$this->switch_rows( $values );
 		echo '</table>';
 		submit_button( __( 'Save status', 'performant-order-statuses' ) );
 		echo '<p><a href="' . esc_url( $back_url ) . '">' . esc_html__( 'Back to the list', 'performant-order-statuses' ) . '</a></p></form>';
+	}
+
+	/**
+	 * The rows of the paid, stock and analytics switches (SPEC §7, v0.3).
+	 *
+	 * @param array<string, mixed> $values The values to show.
+	 */
+	private function switch_rows( array $values ): void {
+		$this->row(
+			'paid',
+			__( 'Paid', 'performant-order-statuses' ),
+			'<label><input type="checkbox" id="perfstatus-paid" name="paid" value="1"' . checked( (bool) $values['paid'], true, false ) . '> ' . esc_html__( 'Count orders in this status as paid', 'performant-order-statuses' ) . '</label>'
+			. '<p class="description">' . esc_html__( 'Orders already in this status count as paid as soon as you save.', 'performant-order-statuses' ) . '</p>'
+		);
+		$this->row(
+			'stock',
+			__( 'Stock', 'performant-order-statuses' ),
+			'<label><input type="checkbox" id="perfstatus-stock" name="stock" value="1"' . checked( (bool) $values['stock'], true, false ) . '> ' . esc_html__( "Reduce stock when an order moves to this status, and restore it when the order moves to a status that doesn't", 'performant-order-statuses' ) . '</label>'
+			. '<p class="description">' . esc_html__( 'Only orders moved after you turn this on.', 'performant-order-statuses' ) . '</p>'
+		);
+		$options = array(
+			''           => __( 'As WooCommerce treats any other status', 'performant-order-statuses' ),
+			'excluded'   => __( 'Leave out of Analytics', 'performant-order-statuses' ),
+			'actionable' => __( 'Show as needing action', 'performant-order-statuses' ),
+		);
+		$select  = '<select id="perfstatus-reports" name="reports">';
+		foreach ( $options as $value => $text ) {
+			$select .= '<option value="' . esc_attr( $value ) . '"' . selected( $values['reports'], $value, false ) . '>' . esc_html( $text ) . '</option>';
+		}
+		$this->row( 'reports', __( 'Analytics', 'performant-order-statuses' ), $select . '</select>' );
 	}
 
 	/**
@@ -137,6 +168,9 @@ final class StatusForm {
 			'email'   => false,
 			'subject' => '',
 			'heading' => '',
+			'paid'    => false,
+			'stock'   => false,
+			'reports' => '',
 		);
 		$errors = array();
 
@@ -156,7 +190,18 @@ final class StatusForm {
 	 * @return array<string, mixed>
 	 */
 	private function from_query(): array {
-		$values = array( 'email' => isset( $_GET['email'] ) && '1' === $_GET['email'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Display only.
+		$values  = array(
+			'email'   => isset( $_GET['email'] ) && '1' === $_GET['email'],
+			'paid'    => isset( $_GET['paid'] ) && '1' === $_GET['paid'],
+			'stock'   => isset( $_GET['stock'] ) && '1' === $_GET['stock'],
+			'reports' => '',
+		);
+		$reports = isset( $_GET['reports'] ) && is_string( $_GET['reports'] ) ? sanitize_text_field( wp_unslash( $_GET['reports'] ) ) : '';
+		if ( in_array( $reports, array( 'excluded', 'actionable' ), true ) ) {
+			$values['reports'] = $reports;
+		}
+		// phpcs:enable
 		foreach ( self::FIELDS as $field ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display only.
 			$values[ $field ] = isset( $_GET[ $field ] ) && is_string( $_GET[ $field ] ) ? sanitize_text_field( wp_unslash( $_GET[ $field ] ) ) : '';

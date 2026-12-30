@@ -255,8 +255,13 @@ final class StatusScreen {
 		foreach ( self::FIELDS as $field ) {
 			$args[ $field ] = isset( $post[ $field ] ) && is_string( $post[ $field ] ) ? sanitize_text_field( $post[ $field ] ) : '';
 		}
-		if ( isset( $post['email'] ) && '1' === $post['email'] ) {
-			$args['email'] = '1';
+		foreach ( array( 'email', 'paid', 'stock' ) as $switch ) {
+			if ( isset( $post[ $switch ] ) && '1' === $post[ $switch ] ) {
+				$args[ $switch ] = '1';
+			}
+		}
+		if ( isset( $post['reports'] ) && in_array( $post['reports'], array( 'excluded', 'actionable' ), true ) ) {
+			$args['reports'] = $post['reports'];
 		}
 
 		return $args;

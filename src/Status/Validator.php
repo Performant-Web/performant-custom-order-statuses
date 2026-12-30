@@ -25,7 +25,7 @@ final class Validator {
 	/**
 	 * Check the owner's input for one status.
 	 *
-	 * @param array<string, mixed> $input The raw fields: label, colour, email, subject, heading.
+	 * @param array<string, mixed> $input The raw fields: label, colour, email, subject, heading, paid, stock, reports.
 	 * @return array{values: array<string, mixed>, errors: array<string, string>}
 	 */
 	public static function check( array $input ): array {
@@ -44,6 +44,9 @@ final class Validator {
 				'email'   => self::is_checked( $input['email'] ?? null ),
 				'subject' => $subject,
 				'heading' => $heading,
+				'paid'    => self::is_checked( $input['paid'] ?? null ),
+				'stock'   => self::is_checked( $input['stock'] ?? null ),
+				'reports' => self::check_reports( $input['reports'] ?? null ),
 			);
 		}
 
@@ -139,6 +142,15 @@ final class Validator {
 		return str_contains( $text, '<' )
 			|| str_contains( $text, '>' )
 			|| wp_strip_all_tags( $text ) !== $text;
+	}
+
+	/**
+	 * The reports choice is exactly 'excluded' or 'actionable'; anything else is stored as ''.
+	 *
+	 * @param mixed $value The submitted value, or null when absent.
+	 */
+	private static function check_reports( $value ): string {
+		return in_array( $value, array( 'excluded', 'actionable' ), true ) ? $value : '';
 	}
 
 	/**
