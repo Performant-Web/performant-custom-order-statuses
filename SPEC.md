@@ -110,42 +110,42 @@ On top of STANDARDS.md §1.
 ## 8. User flows and acceptance criteria
 
 1. **F1. Create a status:** WooCommerce → Order Statuses → Add status: label, colour, "Send an email to the customer" (off) → Save.
-   - [ ] Given a label "In production" and colour `#3366cc`, when saved, then the status exists with key `wc-in-production` and the key is shown read-only.
-   - [ ] Given a label longer than 17 characters after the prefix is removed, when saved, then the key is cut to `wc-` plus at most 17 characters (20 in all) and the full label is kept.
-   - [ ] Given two labels that make the same key, when the second is saved, then its key gets a number and is still at most 20 characters.
-   - [ ] Given a key that WooCommerce or another plugin already uses, when saved, then the key is made unique.
-   - [ ] Given a colour that is not a valid hex, an empty label or a label with markup, when saved, then it is refused with a message; nothing is stored.
-   - [ ] Given a saved status, when its label is edited, then the key is unchanged and orders keep their status.
+   - [x] Given a label "In production" and colour `#3366cc`, when saved, then the status exists with key `wc-in-production` and the key is shown read-only.
+   - [x] Given a label longer than 17 characters after the prefix is removed, when saved, then the key is cut to `wc-` plus at most 17 characters (20 in all) and the full label is kept.
+   - [x] Given two labels that make the same key, when the second is saved, then its key gets a number and is still at most 20 characters.
+   - [x] Given a key that WooCommerce or another plugin already uses, when saved, then the key is made unique.
+   - [x] Given a colour that is not a valid hex, an empty label or a label with markup, when saved, then it is refused with a message; nothing is stored.
+   - [x] Given a saved status, when its label is edited, then the key is unchanged and orders keep their status.
 2. **F2. See statuses in the list:** open the orders list on HPOS and on the classic screen.
-   - [ ] Given orders with a custom status, when the list opens, then each shows its label in its colour, the status appears in the status filter links with a count, and filtering by it lists those orders.
-   - [ ] Given an order with a custom status, when its edit page opens, then the status is in the status menu and can be saved.
+   - [x] Given orders with a custom status, when the list opens, then each shows its label in its colour, the status appears in the status filter links with a count, and filtering by it lists those orders.
+   - [x] Given an order with a custom status, when its edit page opens, then the status is in the status menu and can be saved.
 3. **F3. Colour:** the status chip uses the stored colour.
-   - [ ] Given a stored hex, when the list prints, then the colour comes from a validated value in a CSS custom property, with readable text colour chosen by contrast; no raw CSS from the owner.
+   - [x] Given a stored hex, when the list prints, then the colour comes from a validated value in a CSS custom property, with readable text colour chosen by contrast; no raw CSS from the owner.
 4. **F4. Bulk actions and any order:** select orders, choose "Change status to In production".
-   - [ ] Given three selected orders, when the bulk action runs by a user with edit rights and a valid nonce, then all three change and one order note is added to each.
-   - [ ] Given an order of only virtual products, when moved to a custom status, then it changes like any other.
-   - [ ] Given a user without the capability to edit orders, when they post the action, then it is refused.
+   - [x] Given three selected orders, when the bulk action runs by a user with edit rights and a valid nonce, then all three change and one order note is added to each.
+   - [x] Given an order of only virtual products, when moved to a custom status, then it changes like any other.
+   - [x] Given a user without the capability to edit orders, when they post the action, then it is refused.
 5. **F5. Turn on the customer email for a status:** edit the status → "Email the customer when an order moves to this status" → subject and heading (defaults given) → Save.
-   - [ ] Given the box is off, when an order moves to the status, then no email is sent.
-   - [ ] Given the box is on, when an order moves to the status, then exactly one email is sent to that order's billing email and to no one else, through WooCommerce's mailer, so an email log plugin sees it.
-   - [ ] Given an order with no billing email, when it moves to the status, then no email is sent and a note on the order says so.
+   - [x] Given the box is off, when an order moves to the status, then no email is sent.
+   - [x] Given the box is on, when an order moves to the status, then exactly one email is sent to that order's billing email and to no one else, through WooCommerce's mailer, so an email log plugin sees it.
+   - [x] Given an order with no billing email, when it moves to the status, then no email is sent and a note on the order says so.
    - [ ] Given the email is on, when it is also listed in WooCommerce → Settings → Emails, then it appears as one email of our own that WooCommerce's own settings can enable, disable and preview.
 6. **F6. One email only:** a move triggers our email once.
-   - [ ] Given an order moves to a status twice in one request or a retry, when the email runs, then one email is sent per actual change.
+   - [x] Given an order moves to a status twice in one request or a retry, when the email runs, then one email is sent per actual change.
 7. **F7. WooCommerce's own emails still send (the test for P1):** with the plugin active and at least two custom statuses, one with its email on.
-   - [ ] Given an order, when it moves to Processing, then WooCommerce's processing email (and the new-order email to the owner) is sent as it is without the plugin.
-   - [ ] Given an order, when it moves to Completed, then the completed email is sent as it is without the plugin.
-   - [ ] Given an order, when it moves to On hold, then the on-hold email is sent as it is without the plugin.
-   - [ ] Given any of the above, when the list of registered email classes is read, then every core class is present, in the same order and with the same settings as without the plugin.
+   - [x] Given an order, when it moves to Processing, then WooCommerce's processing email (and the new-order email to the owner) is sent as it is without the plugin.
+   - [x] Given an order, when it moves to Completed, then the completed email is sent as it is without the plugin.
+   - [x] Given an order, when it moves to On hold, then the on-hold email is sent as it is without the plugin.
+   - [x] Given any of the above, when the list of registered email classes is read, then every core class is present, in the same order and with the same settings as without the plugin.
 8. **F8. Delete a status:** Order Statuses → Delete.
-   - [ ] Given a status with orders, when the owner deletes it, then the screen requires choosing another status (WooCommerce's or a custom one), moves every order to it in batches, adds a note to each, and only then deletes the status.
-   - [ ] Given a move that fails part way, when it is interrupted, then the status remains and the remaining orders keep it; running again continues.
-   - [ ] Given a status with no orders, when deleted, then it is removed after a confirmation.
+   - [x] Given a status with orders, when the owner deletes it, then the screen requires choosing another status (WooCommerce's or a custom one), moves every order to it in batches, adds a note to each, and only then deletes the status.
+   - [x] Given a move that fails part way, when it is interrupted, then the status remains and the remaining orders keep it; running again continues.
+   - [x] Given a status with no orders, when deleted, then it is removed after a confirmation.
 9. **F9. Paid, stock and reports are unchanged:**
-   - [ ] Given an order moved to a custom status, when read, then it is not paid-by-status, no stock was changed by the move, and WooCommerce's reports include exactly what they include for any status they do not list.
+   - [x] Given an order moved to a custom status, when read, then it is not paid-by-status, no stock was changed by the move, and WooCommerce's reports include exactly what they include for any status they do not list.
 10. **F10. Admin screen states:**
-   - [ ] Given no custom statuses, when the screen opens, then it shows an empty state with the Add status button.
-   - [ ] Given a screen failure, when it happens, then the error text and a retry are shown.
+   - [x] Given no custom statuses, when the screen opens, then it shows an empty state with the Add status button.
+   - [x] Given a screen failure, when it happens, then the error text and a retry are shown.
 
 ## 9. Design
 
@@ -255,12 +255,12 @@ Install creates the options (empty list) and nothing else. Upgrade runs by `perf
 
 ## 15. Open questions
 
-1. The exact WooCommerce hooks and the current database column limit for HPOS and classic status keys: the developer verifies the 20-character limit and the filter names by test on the current and previous WooCommerce; the first milestone is the key and the registration on both storage engines.
+1. The exact WooCommerce hooks and the current database column limit for HPOS and classic status keys: **Answered:** the 20-character key is proved on HPOS and classic by `KeysTest::test_database_columns_hold_20_characters` and `RegistrarTest::test_status_is_listed_after_core_and_orders_can_use_it` (both run on each storage).
 2. Paid extensions' features: not reached ; the maintainers read their pages before the first release. Nothing in v0.1 depends on it.
 3. Resolved 2026-12-26: the closest free plugin's page and plugin information (`bp-custom-order-status-for-woocommerce`, sources in §16) were read and the parity table in §4 was confirmed against them.
 4. Search volumes for §5: measured after release.
-5. How WooCommerce's block-based emails and the email preview show our email: the developer tests the email against F5 and F7 on the current release.
-6. Whether a status key that is also stored by another plugin's integrations needs a warning on delete: the developer decides the wording; no component waits.
+5. How WooCommerce's block-based emails and the email preview show our email: **Answered:** one email goes to the customer with the block email editor on (`StatusEmailTest::test_block_email_editor_one_email_to_the_customer`) and core emails are unchanged (`CoreEmailsTest::test_core_emails_send_as_without_the_plugin_with_block_email_editor`). The email preview is not covered by a test; filed as #111.
+6. Whether a status key that is also stored by another plugin's integrations needs a warning on delete: **Answered (planner, 2026-12-29):** no extra warning; the plugin cannot know which other plugins store a status key without guessing, the delete form already makes the owner choose where the orders go before anything is deleted (F8, Must never 5), and the existing clash notice (`Admin\Notices`) covers a key another plugin registers.
 
 ## 16. Sources
 
