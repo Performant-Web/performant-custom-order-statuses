@@ -45,7 +45,7 @@ Follow the factory's [`RISK.md`](https://github.com/Performant-Web/factory/blob/
 - Never rename a status key (SPEC §7).
 - Never delete a status while orders use it, or without moving its orders to a status the owner picks first (SPEC §7).
 - Never change WooCommerce's own statuses, their labels or their behaviour (SPEC §7).
-- Never change stock, payment state or reports because of a custom status in v0.1 (SPEC §7).
+- Never change stock, payment state or reports because of a custom status by default; in v0.1 there are no switches for them, and from v0.3 each switch is off by default (SPEC §6 7, §7).
 - Never print a colour that is not a validated hex value, or raw CSS from owner input (SPEC §7).
 - Never make an outside request (SPEC §7).
 - Never add work to a front-end page (SPEC §7).

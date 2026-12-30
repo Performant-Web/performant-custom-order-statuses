@@ -63,7 +63,7 @@ Paid extensions were not read: no feature, price or count is claimed for them (�
 | Bulk actions to move orders to a status | v0.1 | F4 |
 | An email to the customer when an order moves to a status | v0.1 (one per status, off by default) | F5, F6 |
 | Delete a status | v0.1 (orders are moved first) | F8 |
-| Per-status switches (paid, stock, reports) | later | §7 |
+| Per-status switches (paid, stock, reports) | later (decided 2026-12-30: free, v0.3 banked work, each switch off by default; through WooCommerce's own filters) | §7 |
 | Move orders to a status after N days | later | §7 |
 | Status icon (the colour is the row above) | later (decided 2026-12-28: none in v0.1; the colour chip is the cue; first users' feedback decides if it returns as a free feature) | §7 |
 | Default order status when a payment method pays (default and third-party gateways) | not doing | §6 7 |
@@ -89,7 +89,7 @@ On top of STANDARDS.md §1.
 4. **Never rename a status key.** Editing the label or colour never changes the key; an order keeps its key.
 5. **Never delete a status while orders use it,** and never delete without moving its orders to a status the owner picks first.
 6. **Never change WooCommerce's own statuses,** their labels or their behaviour.
-7. **Never change stock, payment state or reports** because of a custom status in v0.1: a custom status counts as unpaid, makes no stock change and has no effect on reports.
+7. **Never change stock, payment state or reports** because of a custom status by default: a custom status counts as unpaid, makes no stock change and has no effect on reports in v0.1. From v0.3 the owner may switch each effect on per status; each switch is off by default, so a status without a switch on behaves as in v0.1.
 8. **Never print a colour that is not a validated hex value** (`#rgb` or `#rrggbb`); never write raw CSS from owner input.
 9. **Never make an outside request** and never send telemetry.
 10. **Never add work to a front-end page.**
@@ -105,7 +105,14 @@ On top of STANDARDS.md §1.
 | Moving orders to another status before a delete | yes |
 | A custom status counts as unpaid, no stock change, no reports effect | yes (fixed) |
 
-**Not doing (v1), and why:** per-status switches for paid, stock and reports (a wrong default changes money and reports; later); changing or hiding WooCommerce's own statuses; moving orders by rule after N days; a status icon (later); any email to the owner or a third party; importing statuses from another plugin; custom statuses on anything but orders.
+**Decided 2026-12-30 (issue #115), for v0.3, not built in v0.1:** three per-status switches, free, each off by default, through WooCommerce's own filters only. Each applies only to moves made after it is turned on; nothing is rewritten for past orders.
+- **Paid:** "counts as paid" (`woocommerce_order_is_paid_statuses`).
+- **Stock:** reduce stock on entering the status, restore it on leaving, once per change, with an order note.
+- **Reports:** the status is excluded from, or counted as actionable in, WooCommerce Analytics (its excluded and actionable statuses).
+
+Each switch gets its own issue and tests. Pro is not the default for these; a switch that moves to Pro would be marked "Pro candidate" here first.
+
+**Not doing (v1), and why:** changing or hiding WooCommerce's own statuses; moving orders by rule after N days; a status icon (later); any email to the owner or a third party; importing statuses from another plugin; custom statuses on anything but orders.
 
 ## 8. User flows and acceptance criteria
 
@@ -143,6 +150,7 @@ On top of STANDARDS.md §1.
    - [x] Given a status with no orders, when deleted, then it is removed after a confirmation.
 9. **F9. Paid, stock and reports are unchanged:**
    - [x] Given an order moved to a custom status, when read, then it is not paid-by-status, no stock was changed by the move, and WooCommerce's reports include exactly what they include for any status they do not list.
+   - This is the v0.1 behaviour. The v0.3 switches (§7) have their own criteria in their own issues; with every switch off, this criterion still holds.
 10. **F10. Admin screen states:**
    - [x] Given no custom statuses, when the screen opens, then it shows an empty state with the Add status button.
    - [x] Given a screen failure, when it happens, then the error text and a retry are shown.
