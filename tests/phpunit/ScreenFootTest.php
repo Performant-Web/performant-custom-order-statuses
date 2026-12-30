@@ -9,6 +9,7 @@ namespace Performant\OrderStatuses\Tests;
 
 use Performant\OrderStatuses\Admin\ScreenFoot;
 use Performant\OrderStatuses\Admin\StatusScreen;
+use Performant\OrderStatuses\Status\Repository;
 use WPDieException;
 
 /**
@@ -190,5 +191,28 @@ class ScreenFootTest extends StatusTestCase {
 		$this->assertLessThanOrEqual( 10, $wpdb->num_queries - $before );
 		$this->assertStringContainsString( 'Copy diagnostics', $html );
 		$this->assertStringContainsString( 'name="keep"', $html );
+	}
+
+	public function test_db_version_is_the_plugin_version_after_activation_in_both_places() {
+		delete_option( 'perfstatus_db_version' );
+		Repository::create(); // What activation runs: it adds the version option.
+
+		$foot = new ScreenFoot();
+		$this->assertSame( PERFSTATUS_VERSION, $foot->diagnostics()['DB version'] );
+		$this->assertStringContainsString( 'DB version: ' . PERFSTATUS_VERSION . "\n", $foot->diagnostics_text() . "\n" );
+
+		$section = $foot->site_health( array() )[ ScreenFoot::SECTION ];
+		$this->assertSame( PERFSTATUS_VERSION, $section['fields'][ sanitize_key( 'DB version' ) ]['value'] );
+	}
+
+	public function test_a_missing_db_version_is_empty_and_raises_no_notice() {
+		delete_option( 'perfstatus_db_version' );
+
+		$foot = new ScreenFoot();
+		$this->assertSame( '', $foot->diagnostics()['DB version'] );
+		$this->assertMatchesRegularExpression( '/^DB version: $/m', $foot->diagnostics_text() );
+
+		$section = $foot->site_health( array() )[ ScreenFoot::SECTION ];
+		$this->assertSame( '', $section['fields'][ sanitize_key( 'DB version' ) ]['value'] );
 	}
 }
