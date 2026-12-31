@@ -39,6 +39,7 @@ final class Plugin {
 			Delete\Mover::register();
 			Cli\Command::register();
 			Effects\Stock::register();
+			Effects\Reports::register();
 		}
 
 		if ( is_admin() ) {
