@@ -129,6 +129,12 @@ function wc_get_order_statuses() {}
  */
 function wc_get_orders( $args ) {}
 
+/** @return void */
+function wc_maybe_reduce_stock_levels( $order_id ) {}
+
+/** @return void */
+function wc_maybe_increase_stock_levels( $order_id ) {}
+
 // Action Scheduler, which ships with WooCommerce.
 
 class ActionScheduler_Store {

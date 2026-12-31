@@ -38,6 +38,7 @@ final class Plugin {
 			self::register_email();
 			Delete\Mover::register();
 			Cli\Command::register();
+			Effects\Stock::register();
 		}
 
 		if ( is_admin() ) {
