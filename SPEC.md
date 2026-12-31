@@ -7,7 +7,7 @@
 | Slug | `performant-order-statuses` (free on WordPress.org: the plugin page redirected to search on 2026-12-25; recheck before submission). The display name keeps "for WooCommerce" at the end; the repository is `performant-custom-order-statuses` |
 | Status | draft |
 | Category | store-operations |
-| Last updated | 2026-12-28 |
+| Last updated | 2026-12-31 |
 | Minimum versions | WordPress 6.8, PHP 8.0, WooCommerce: the current release and the one before it (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-order-statuses.md` (figures of 2026-12-25) |
 | Taste and defaults | factory [`design-guidance.md`](https://github.com/Performant-Web/factory/blob/main/design-guidance.md) |
@@ -64,7 +64,7 @@ Paid extensions were not read: no feature, price or count is claimed for them (�
 | An email to the customer when an order moves to a status | v0.1 (one per status, off by default) | F5, F6 |
 | Delete a status | v0.1 (orders are moved first) | F8 |
 | Per-status switches (paid, stock, reports) | later (decided 2026-12-30: free, v0.3 banked work, each switch off by default; through WooCommerce's own filters) | §7 |
-| Move orders to a status after N days | later: Pro candidate (decided 2026-12-30, #116; manual and bulk moves stay free) | §7 |
+| Move orders to a status after N days | later: Pro candidate (decided 2026-12-30, #116; manual, bulk and WP-CLI moves stay free) | §7 |
 | Status icon (the colour is the row above) | later (decided 2026-12-28: none in v0.1; the colour chip is the cue; first users' feedback decides if it returns as a free feature) | §7 |
 | Default order status when a payment method pays (default and third-party gateways) | not doing | §6 7 |
 | Email to the store administrator when a status is set | not doing | §6 2 |
@@ -112,7 +112,7 @@ On top of STANDARDS.md §1.
 
 Each switch gets its own issue and tests. Pro is not the default for these; a switch that moves to Pro would be marked "Pro candidate" here first.
 
-**Decided 2026-12-30 (issue #116), not built:** moving orders to a status automatically after N days is a **Pro candidate**. Reason: it is automation that can send customer emails without a person acting, and design-guidance 3 names automation as what Pro gates on. The free plugin keeps manual and bulk moves. Nothing is built in this repo; the Pro feature would be planned in the Pro repo.
+**Decided 2026-12-30 (issue #116), not built:** moving orders to a status automatically after N days is a **Pro candidate**. Reason: it is automation that can send customer emails without a person acting, and design-guidance 3 names automation as what Pro gates on. The free plugin keeps manual, bulk and WP-CLI moves. Nothing is built in this repo; the Pro feature would be planned in the Pro repo.
 
 **Not doing (v1), and why:** changing or hiding WooCommerce's own statuses; moving orders by rule after N days (Pro candidate, above); a status icon (later); any email to the owner or a third party; importing statuses from another plugin; custom statuses on anything but orders.
 
