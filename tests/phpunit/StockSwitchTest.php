@@ -82,6 +82,9 @@ class StockSwitchTest extends StatusTestCase {
 	/**
 	 * Entering reduces once.
 	 *
+	 * Fails when `Effects\Stock::register()` is not called, or when `wc_maybe_reduce_stock_levels` is
+	 * replaced by `wc_reduce_stock_levels` (the repeated hook call then reduces again).
+	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
 	 */
@@ -105,6 +108,9 @@ class StockSwitchTest extends StatusTestCase {
 	/**
 	 * Coming from processing, WooCommerce already reduced stock.
 	 *
+	 * Fails when `wc_maybe_reduce_stock_levels` is replaced by `wc_reduce_stock_levels`, which ignores the
+	 * stock-reduced flag.
+	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
 	 */
@@ -123,6 +129,9 @@ class StockSwitchTest extends StatusTestCase {
 
 	/**
 	 * Leaving rules.
+	 *
+	 * Fails when the leave branch that calls `wc_maybe_increase_stock_levels` is removed from
+	 * `Effects\Stock::on_change`.
 	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
@@ -160,6 +169,8 @@ class StockSwitchTest extends StatusTestCase {
 	/**
 	 * Off changes nothing.
 	 *
+	 * Fails when the `! empty( $entering['stock'] )` guard is removed, so a status with its switch off reduces.
+	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
 	 */
@@ -175,6 +186,9 @@ class StockSwitchTest extends StatusTestCase {
 
 	/**
 	 * Turning the switch on later leaves orders already there alone.
+	 *
+	 * Fails when the guard above is removed (an off status then reduces on entry), or when `register()` is
+	 * not called.
 	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
