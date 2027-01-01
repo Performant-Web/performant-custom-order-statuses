@@ -142,6 +142,52 @@ class StatusScreenTest extends StatusTestCase {
 		$this->assertMatchesRegularExpression( '/<option value="excluded" selected/', $html );
 	}
 
+	public function test_edit_form_shows_the_stored_switches() {
+		$extra = array(
+			'paid'    => '1',
+			'stock'   => '1',
+			'reports' => 'actionable',
+		);
+		$this->post( $this->fields( 'Packed', $extra ) );
+		$html = $this->render(
+			array(
+				'action' => 'edit',
+				'key'    => 'wc-packed',
+			)
+		);
+
+		$this->assertMatchesRegularExpression( '/name="paid" value="1" checked/', $html );
+		$this->assertMatchesRegularExpression( '/name="stock" value="1" checked/', $html );
+		$this->assertMatchesRegularExpression( '/<option value="actionable" selected/', $html );
+
+		// An entry written before the switches existed has none of their keys: the form shows them off.
+		update_option(
+			self::OPTION,
+			array(
+				array(
+					'key'     => 'wc-legacy',
+					'label'   => 'Legacy',
+					'colour'  => '#3366cc',
+					'email'   => false,
+					'subject' => '',
+					'heading' => '',
+				),
+			),
+			true
+		);
+		Repository::flush_cache();
+		$html = $this->render(
+			array(
+				'action' => 'edit',
+				'key'    => 'wc-legacy',
+			)
+		);
+
+		$this->assertDoesNotMatchRegularExpression( '/name="paid" value="1" checked/', $html );
+		$this->assertDoesNotMatchRegularExpression( '/name="stock" value="1" checked/', $html );
+		$this->assertMatchesRegularExpression( '/<option value="" selected/', $html );
+	}
+
 	public function test_edit_keeps_the_key() {
 		$this->add_status();
 		$fields = $this->fields(
