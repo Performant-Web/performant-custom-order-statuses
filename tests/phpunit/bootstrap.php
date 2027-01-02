@@ -42,6 +42,9 @@ tests_add_filter(
 	static function () {
 		if ( class_exists( 'WC_Install' ) ) {
 			WC_Install::install();
+			// WC_Install skips the HPOS tables before woocommerce_init. Made later, inside a test, they are
+			// TEMPORARY, and MySQL can't open one twice in a query: every HPOS order read fails (#149).
+			wc_get_container()->get( Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class )->create_database_tables();
 			// Headers are already sent in a test run: no session cookie at logout.
 			add_filter( 'woocommerce_set_cookie_enabled', '__return_false' );
 		}
