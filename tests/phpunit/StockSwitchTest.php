@@ -82,8 +82,7 @@ class StockSwitchTest extends StatusTestCase {
 	/**
 	 * Entering reduces once.
 	 *
-	 * Fails when `Effects\Stock::register()` is not called, or when `wc_maybe_reduce_stock_levels` is
-	 * replaced by `wc_reduce_stock_levels` (the repeated hook call then reduces again).
+	 * Fails when `Effects\Stock::register()` is not called.
 	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
@@ -108,8 +107,8 @@ class StockSwitchTest extends StatusTestCase {
 	/**
 	 * Coming from processing, WooCommerce already reduced stock.
 	 *
-	 * Fails when `wc_maybe_reduce_stock_levels` is replaced by `wc_reduce_stock_levels`, which ignores the
-	 * stock-reduced flag.
+	 * No mutation run for #140 fails this test, so it has no "Fails when" line yet. Replacing
+	 * `wc_maybe_reduce_stock_levels` with `wc_reduce_stock_levels` leaves it passing.
 	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
@@ -131,7 +130,7 @@ class StockSwitchTest extends StatusTestCase {
 	 * Leaving rules.
 	 *
 	 * Fails when the leave branch that calls `wc_maybe_increase_stock_levels` is removed from
-	 * `Effects\Stock::on_change`.
+	 * `Effects\Stock::on_change`. The cancelled case passes through WooCommerce's own restore, not ours (#124).
 	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
@@ -169,7 +168,9 @@ class StockSwitchTest extends StatusTestCase {
 	/**
 	 * Off changes nothing.
 	 *
-	 * Fails when the `! empty( $entering['stock'] )` guard is removed, so a status with its switch off reduces.
+	 * Fails when the `! empty( $entering['stock'] )` guard is removed, so a status with its switch off reduces
+	 * on entry. It asserts on the off status alone: a move back to pending would let WooCommerce restore the
+	 * stock and hide the reduction.
 	 *
 	 * @dataProvider storages
 	 * @param bool $hpos Storage.
@@ -178,9 +179,7 @@ class StockSwitchTest extends StatusTestCase {
 		$this->use_storage( $hpos );
 		$this->with_switches( array( 'wc-off' => false ) );
 		list( $order, $pid ) = $this->order();
-		$id                  = $order->get_id();
 		$order->update_status( 'off' );
-		wc_get_order( $id )->update_status( 'pending' );
 		$this->assertSame( 10, $this->stock( $pid ) );
 	}
 
