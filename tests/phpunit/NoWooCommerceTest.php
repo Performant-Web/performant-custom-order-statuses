@@ -112,7 +112,7 @@ class NoWooCommerceTest extends WP_UnitTestCase {
 	 * Run Plugin::boot() again as an admin request would, since the bootstrap booted it outside the admin.
 	 */
 	private function boot_again(): void {
-		$booted = new \ReflectionProperty( Plugin::class, 'booted' );
+		$booted = perfstatus_accessible( new \ReflectionProperty( Plugin::class, 'booted' ) );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$booted->setAccessible( true ); // Needed on PHP 8.0; deprecated on 8.5.
 		}
