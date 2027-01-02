@@ -19,6 +19,7 @@ if ( ! file_exists( $perfstatus_tests_dir . '/includes/functions.php' ) ) {
 define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound
 
 require_once $perfstatus_tests_dir . '/includes/functions.php';
+require_once __DIR__ . '/accessible.php';
 
 // WooCommerce, when the site has it (bin/dev up with WOOCOMMERCE=on); its tests skip without it.
 // NoWooCommerceTest runs its tests in child processes with PERFSTATUS_TESTS_WITHOUT_WOOCOMMERCE=1, so the

@@ -115,7 +115,7 @@ abstract class StatusTestCase extends WP_UnitTestCase {
 	 * @param mixed  $value  The value.
 	 */
 	protected function set_property( object $target, string $name, $value ): void {
-		$property = new \ReflectionProperty( $target, $name );
+		$property = perfstatus_accessible( new \ReflectionProperty( $target, $name ) );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$property->setAccessible( true );
 		}
